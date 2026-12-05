@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--g:#0B5D3B;--g2:#3F8F63;--mint:#9FD5AE;--mint2:#E6F3EA;--amber:#F2A900;--amb2:#FDF4DC;--blue:#1D5FA8;--blue2:#E7EEF8;--brown:#8A5A00;--ink:#1E2622;--mut:#56635B;--line:#D5DDD8;--red:#B42318;--red2:#FCEBEA;--bg:#F6F8F6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,sans-serif;color:var(--ink);background:#fff;padding:20px}
+.d{width:1600px;background:#fff;padding:44px 48px;margin-bottom:40px;position:relative}
+.eyebrow{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--g2);font-weight:700;margin-bottom:6px}
+h2{font-size:32px;font-weight:700;letter-spacing:-.01em;margin-bottom:28px}
+.row{display:flex;gap:18px;align-items:stretch}
+.lane{border-radius:18px;padding:18px 20px;}
+.lt{font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px}
+.box{background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.3}
+.box b{display:block;font-size:17px;margin-bottom:3px}
+.box small{color:var(--mut);font-size:13.5px}
+.chip{display:inline-block;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:600;margin:3px 4px 0 0}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:30px}
+.grid{display:grid;gap:12px}
+.cap{font-size:14px;color:var(--mut);margin-top:22px}
+.step{flex:1;border-radius:14px;padding:16px 16px;position:relative;font-size:15px;line-height:1.35}
+.step .n{font-size:13px;font-weight:700;letter-spacing:.1em;opacity:.75;margin-bottom:6px}
+.step b{font-size:18px;display:block;margin-bottom:6px}
+.ok{background:var(--mint2);border:1.5px solid var(--mint)}
+.warn{background:var(--amb2);border:1.5px solid #F4D27A}
+.bad{background:var(--red2);border:1.5px solid #F2B8B5}
+.inf{background:var(--blue2);border:1.5px solid #B9CCE8}
+.dark{background:var(--g);color:#fff;border:none}
+/* wireframes */
+.wf{background:#F1F2F1;border:2px solid #9AA39E;border-radius:10px;padding:12px;font-family:'Comic Sans MS','Inter',sans-serif;color:#555}
+.wf .blk{background:#fff;border:2px dashed #A9B0AC;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#666;text-align:center;padding:6px}
+.wf .bar{height:10px;background:#C9CECB;border-radius:4px;margin:5px 0}
+.wf .x{background:repeating-linear-gradient(45deg,#e4e6e5 0 8px,#f7f7f7 8px 16px)}
+.note{font-family:'Comic Sans MS',Inter,sans-serif;color:#B0541B;font-size:14px}
+</style></head><body>
+
+<!-- 1. system architecture -->
+<div class="d" id="arch">
+ <div class="eyebrow">System architecture</div>
+ <h2>Five layers, one ledger: from a meter pulse to a verified passport</h2>
+ <div class="row" style="gap:14px">
+  <div class="lane" style="flex:1.05;background:var(--bg)">
+   <div class="lt" style="color:var(--mut)">1 · Plant floor</div>
+   <div class="grid">
+    <div class="box"><b>Energy meters</b><small>Incomer, compressor, welding, paint, lighting · Modbus → gateway</small></div>
+    <div class="box"><b>Site assets</b><small>Rooftop solar, battery, gas genset, flexible loads</small></div>
+    <div class="box"><b>Shop-floor phones</b><small>Stores, line supervisor, paint shop · offline queue</small></div>
+    <div class="box"><b>WhatsApp</b><small>Text, slip photo or Hindi voice note</small></div>
+    <div class="box"><b>Paper & PDFs</b><small>Bills, mill certificates, e-way bills</small></div>
+   </div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:1;background:var(--blue2)">
+   <div class="lt" style="color:var(--blue)">2 · Ingest</div>
+   <div class="grid">
+    <div class="box"><b>MQTT broker</b><small>1-minute meter frames, EMS set-points</small></div>
+    <div class="box"><b>REST + device keys</b><small>Every write carries an Idempotency-Key</small></div>
+    <div class="box"><b>WhatsApp webhook</b><small>Signed, parsed to a register entry</small></div>
+    <div class="box"><b>Connectors</b><small>30 external APIs through one resilient client</small></div>
+   </div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:1.45;background:var(--mint2)">
+   <div class="lt" style="color:var(--g)">3 · Core (FastAPI)</div>
+   <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="box" style="grid-column:span 2;border-color:var(--g2)"><b>Ledger service</b><small>Post · hold · decide · correct · close month. 12 automatic checks (V01–V12)</small></div>
+    <div class="box"><b>Emissions engine</b><small>Scope 1, 2, 3 by factor library</small></div>
+    <div class="box"><b>Live twin + EMS</b><small>96 blocks a day, naive twin for proof</small></div>
+    <div class="box"><b>Passports</b><small>Per part / batch, routed to each OEM</small></div>
+    <div class="box"><b>Credits & BRSR</b><small>Vintages, double-count guard</small></div>
+    <div class="box"><b>FMCG trace</b><small>Release gate, recall</small></div>
+    <div class="box"><b>Cluster pool</b><small>Shared power, exchanges</small></div>
+   </div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:.95;background:var(--amb2)">
+   <div class="lt" style="color:var(--brown)">4 · Data</div>
+   <div class="grid">
+    <div class="box"><b>PostgreSQL 16</b><small>Every row carries tenant_id</small></div>
+    <div class="box"><b>TimescaleDB</b><small>15-minute meter readings</small></div>
+    <div class="box"><b>Audit chain</b><small>Append-only, SHA-256 hash-chained</small></div>
+    <div class="box"><b>Evidence store</b><small>Photos, bills, voice notes by hash</small></div>
+   </div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:1.05;background:var(--g);color:#fff">
+   <div class="lt" style="color:var(--mint)">5 · Experience</div>
+   <div class="grid">
+    <div class="box"><b>Plant web app</b><small>Live, Capture, Energy, Passports, Credits</small></div>
+    <div class="box"><b>Phone capture</b><small>Large buttons, Hindi & English</small></div>
+    <div class="box"><b>OEM portal</b><small>Consented suppliers only</small></div>
+    <div class="box"><b>Public QR pages</b><small>No login, signed share links</small></div>
+    <div class="box"><b>Live stream</b><small>Server-Sent Events, no refresh</small></div>
+   </div>
+  </div>
+ </div>
+ <div class="cap">Solid layers are the product. The plant simulator and its demo controls run as a separate process and talk to the product only the way a real plant would: MQTT frames and authenticated REST.</div>
+</div>
+
+<!-- 2. ledger entry lifecycle -->
+<div class="d" id="ledger">
+ <div class="eyebrow">Data integrity</div>
+ <h2>The life of one entry: nothing reaches a report until it is clean</h2>
+ <div class="row">
+  <div class="step inf"><div class="n">STEP 1</div><b>Capture</b>Phone, WhatsApp, meter, e-way bill or voice note. Evidence photo kept by SHA-256.</div>
+  <div class="arrow">→</div>
+  <div class="step inf"><div class="n">STEP 2</div><b>Idempotency</b>Same key twice returns <i>duplicate</i>. A flaky network never double-counts.</div>
+  <div class="arrow">→</div>
+  <div class="step inf"><div class="n">STEP 3</div><b>Live checks</b>V12 negative stock · V01 order-of-magnitude · V10 duplicate slip · locked month refused.</div>
+  <div class="arrow">→</div>
+  <div style="flex:1.2;display:flex;flex-direction:column;gap:12px">
+   <div class="step ok"><div class="n">PASS</div><b>Posted</b>Flows to emissions, passports and reports in seconds.</div>
+   <div class="step warn"><div class="n">FAIL</div><b>Held for review</b>A person fixes, confirms with a note, or rejects it.</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="step dark"><div class="n" style="color:var(--mint)">ALWAYS</div><b>Audit chain</b>Every action appended and hash-chained. One call re-verifies the chain; any edit breaks it.</div>
+ </div>
+ <div class="row" style="margin-top:22px;gap:10px;flex-wrap:wrap">
+  <span class="chip" style="background:var(--mint2)">V01 Order-of-magnitude high</span><span class="chip" style="background:var(--mint2)">V02 Order-of-magnitude low</span><span class="chip" style="background:var(--mint2)">V03 Flat-lined value</span><span class="chip" style="background:var(--mint2)">V04 Missing required field</span><span class="chip" style="background:var(--mint2)">V05 Register does not balance</span><span class="chip" style="background:var(--mint2)">V06 Contract demand exceeded</span><span class="chip" style="background:var(--mint2)">V07 Bill arithmetic outlier</span><span class="chip" style="background:var(--mint2)">V08 kWh vs kVAh mismatch</span><span class="chip" style="background:var(--mint2)">V09 Intensity outlier</span><span class="chip" style="background:var(--mint2)">V10 Duplicate document</span><span class="chip" style="background:var(--mint2)">V11 Meter photo low confidence</span><span class="chip" style="background:var(--mint2)">V12 Negative stock</span>
+ </div>
+</div>
+
+<!-- 3. resilient client -->
+<div class="d" id="client">
+ <div class="eyebrow">Integration engineering</div>
+ <h2>Every external call goes through the same resilient pipeline</h2>
+ <div class="row">
+  <div class="step inf"><div class="n">1</div><b>Fresh cache?</b>Within its TTL the last answer is reused: no call, no cost, no rate limit.</div>
+  <div class="arrow">→</div>
+  <div class="step inf"><div class="n">2</div><b>Circuit breaker</b>3 failures in a row open the circuit for 60 s. Calls fail in under 1 ms instead of hanging.</div>
+  <div class="arrow">→</div>
+  <div class="step inf"><div class="n">3</div><b>Timeout</b>Each provider has its own budget (6–25 s), sized to its slowest normal answers.</div>
+  <div class="arrow">→</div>
+  <div class="step inf"><div class="n">4</div><b>Retry + backoff</b>Up to 2 retries on 5xx, timeouts and 429, with exponential backoff that honours Retry-After.</div>
+  <div class="arrow">→</div>
+  <div style="flex:1.25;display:flex;flex-direction:column;gap:12px">
+   <div class="step ok"><div class="n">SUCCESS</div><b>Use & remember</b>Stored as the last good value; latency logged for p50 / p95.</div>
+   <div class="step warn"><div class="n">FAILURE</div><b>Degrade gracefully</b>Last good value marked <i>stale</i>, else a labelled fallback. Writes are never half-done.</div>
+  </div>
+ </div>
+ <div class="cap">The <b>Data sources</b> screen shows each provider's mode (dummy or live), p50, p95, jitter and success rate measured from real calls, with a Test-now button.</div>
+</div>
+
+<!-- 4. hub pipeline -->
+<div class="d" id="hub">
+ <div class="eyebrow">Dummy API hub · port 9000</div>
+ <h2>How a dummy API behaves like the real one</h2>
+ <div class="row">
+  <div class="step inf"><div class="n">1 · AUTH</div><b>Real credential scheme</b>API key, bearer, Basic-then-token, GSP app-id + secret: wrong key → 401 in the provider's own error format.</div>
+  <div class="arrow">→</div>
+  <div class="step inf"><div class="n">2 · QUOTA</div><b>Rate limits</b>Per-provider limits. Over the limit → 429 with Retry-After.</div>
+  <div class="arrow">→</div>
+  <div class="step warn"><div class="n">3 · STATE</div><b>Outage · slow · maintenance</b>Switches in the control room: 503, 5× latency, or a maintenance window.</div>
+  <div class="arrow">→</div>
+  <div class="step warn"><div class="n">4 · LATENCY</div><b>Lognormal jitter</b>Sampled from the provider's p50 and p95, so the long tail is real.</div>
+  <div class="arrow">→</div>
+  <div class="step bad"><div class="n">5 · FAULTS</div><b>Random failures</b>5xx and timeouts at each provider's own rate.</div>
+  <div class="arrow">→</div>
+  <div class="step dark"><div class="n" style="color:var(--mint)">6 · PAYLOAD</div><b>Provider's real format</b>Same JSON shape, field names and units as the published API.</div>
+ </div>
+ <div class="cap">Switching a provider from dummy to live is one setting: its base URL and key. The product code does not change.</div>
+</div>
+
+<!-- 5. EMS -->
+<div class="d" id="ems">
+ <div class="eyebrow">Energy management</div>
+ <h2>Every 15 minutes the EMS picks the cheapest clean way to run the plant</h2>
+ <div class="row">
+  <div class="lane" style="flex:1;background:var(--blue2)">
+   <div class="lt" style="color:var(--blue)">Signals in</div>
+   <div class="grid">
+    <div class="box"><b>Prices</b><small>IEX day-ahead & real-time, DISCOM time-of-day tariff</small></div>
+    <div class="box"><b>Sun & weather</b><small>Open-Meteo / Solcast forecast, IMD warnings</small></div>
+    <div class="box"><b>Grid carbon</b><small>Electricity Maps intensity, WattTime marginal</small></div>
+    <div class="box"><b>DISCOM events</b><small>Demand-response calls over OpenADR 3</small></div>
+    <div class="box"><b>Plant state</b><small>Load per meter, battery charge, production plan</small></div>
+   </div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:1.1;background:var(--g);color:#fff;display:flex;flex-direction:column;justify-content:center">
+   <div class="lt" style="color:var(--mint)">EMS brain</div>
+   <div style="font-size:19px;line-height:1.5">For each 15-minute block:<br>1. Forecast load and solar<br>2. Rank sources by ₹/kWh and kg CO₂/kWh<br>3. Keep demand under contract<br>4. Charge cheap, discharge in the evening peak<br>5. Shift flexible loads<br>6. Answer DR calls, export surplus</div>
+   <div style="margin-top:14px;font-size:14px;color:var(--mint)">A naive twin runs the same plant with no optimiser, so every saving is measured, not claimed.</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:1;background:var(--mint2)">
+   <div class="lt" style="color:var(--g)">Set-points out</div>
+   <div class="grid">
+    <div class="box"><b>Battery</b><small>Charge / discharge kW</small></div>
+    <div class="box"><b>Gas genset</b><small>On only when it beats the grid</small></div>
+    <div class="box"><b>Flexible loads</b><small>Compressor, paint-oven pre-heat</small></div>
+    <div class="box"><b>Buy</b><small>Green open access, exchange, DISCOM</small></div>
+    <div class="box"><b>Sell</b><small>Export surplus solar to the cluster pool</small></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- 6. tenancy -->
+<div class="d" id="roles">
+ <div class="eyebrow">Tenancy & roles</div>
+ <h2>Everyone sees exactly what they should, and nothing more</h2>
+ <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:16px">
+  <div class="step ok"><div class="n">PLANT</div><b>Store keeper</b>Captures entries on the phone. Sees own registers.</div>
+  <div class="step ok"><div class="n">PLANT</div><b>ESG custodian</b>Data, checks, corrections, energy, passports.</div>
+  <div class="step ok"><div class="n">PLANT</div><b>Managing director</b>Approves month close, credits, green finance.</div>
+  <div class="step inf"><div class="n">BUYER</div><b>OEM viewer</b>Only suppliers that gave consent. Only its own parts; other OEMs' files → 403.</div>
+  <div class="step inf"><div class="n">BRAND</div><b>FMCG brand</b>Only its own batches, tests and recalls.</div>
+  <div class="step warn"><div class="n">CLUSTER</div><b>Coordinator</b>Cluster totals and the power pool. No plant ledgers.</div>
+  <div class="step warn"><div class="n">DEVICE</div><b>Meter / gateway</b>Write-only to its own plant's feeds.</div>
+  <div class="step dark"><div class="n" style="color:var(--mint)">SUPPORT</div><b>Admin</b>Read-only, audited view-as for support.</div>
+ </div>
+</div>
+
+<!-- 7. design thinking -->
+<div class="d" id="dt">
+ <div class="eyebrow">How we designed it</div>
+ <h2>Design thinking, from the shop floor up</h2>
+ <div class="row">
+  <div class="step ok"><div class="n">01 · EMPATHISE</div><b>Sit with the store keeper</b>Paper registers, WhatsApp photos, bills in a drawer. ESG asks arrive from OEMs as spreadsheets.</div>
+  <div class="step ok"><div class="n">02 · DEFINE</div><b>One sentence</b>An MSME must prove its carbon number to a buyer, cheaply, without changing how the floor works.</div>
+  <div class="step ok"><div class="n">03 · IDEATE</div><b>Capture where work happens</b>Registers stay the source; meters, phones, WhatsApp and APIs fill them; checks catch errors.</div>
+  <div class="step ok"><div class="n">04 · PROTOTYPE</div><b>Paper → clickable → live</b>Grey-box wireframes, a React prototype, then the full product on a simulated plant.</div>
+  <div class="step dark"><div class="n" style="color:var(--mint)">05 · TEST</div><b>Break it on purpose</b>Typos, duplicate slips, phone offline, API outages, price spikes, DR calls. Fix, repeat.</div>
+ </div>
+</div>
+
+<!-- 8. lofi wireframes -->
+<div class="d" id="lofi">
+ <div class="eyebrow">Low-fidelity prototype</div>
+ <h2>Paper-first wireframes, sketched before any code</h2>
+ <div class="row" style="gap:26px">
+  <div style="flex:1.6">
+   <div class="wf" style="height:520px;display:flex;gap:10px">
+    <div class="blk" style="width:120px;flex-direction:column;gap:8px;justify-content:flex-start;padding-top:14px">LOGO<div class="bar" style="width:80px"></div><div class="bar" style="width:70px"></div><div class="bar" style="width:84px"></div><div class="bar" style="width:66px"></div><div class="bar" style="width:76px"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+     <div class="blk" style="height:46px;justify-content:space-between;padding:0 14px">Plant name · ● LIVE <span>[ Open on phone ]</span></div>
+     <div style="display:flex;gap:10px;height:84px"><div class="blk" style="flex:1">kW now</div><div class="blk" style="flex:1">Bodies today</div><div class="blk" style="flex:1">kWh</div><div class="blk" style="flex:1">CO₂ today</div><div class="blk" style="flex:1;border-color:#C0392B;color:#C0392B">HELD: 3</div></div>
+     <div style="display:flex;gap:10px;flex:1"><div class="blk x" style="flex:2">meter tiles + sparklines</div><div class="blk x" style="flex:1">data-flow diagram</div></div>
+     <div class="blk x" style="height:90px">photos from the shop floor</div>
+    </div>
+   </div>
+   <div class="note" style="margin-top:10px">Live plant · "Held" must be the loudest number on the page. It turns red and links straight to the queue.</div>
+  </div>
+  <div style="width:250px">
+   <div class="wf" style="height:520px;border-radius:30px;display:flex;flex-direction:column;gap:10px;padding:18px 14px">
+    <div class="blk" style="height:36px">Stores · हिंदी / EN</div>
+    <div class="blk" style="height:60px">Register ▾ (Diesel)</div>
+    <div class="blk" style="height:70px;font-size:22px">[ 1 2 0 ] L</div>
+    <div class="blk" style="height:50px">Slip no.</div>
+    <div class="blk x" style="height:80px">📷 slip photo</div>
+    <div class="blk" style="height:64px;background:#d9dcda;font-weight:700">SAVE (big)</div>
+    <div class="blk" style="flex:1">queued: 2 (offline)</div>
+   </div>
+   <div class="note" style="margin-top:10px">Phone capture · thumbs, gloves, one hand.</div>
+  </div>
+  <div style="flex:1.1">
+   <div class="wf" style="height:250px;display:flex;flex-direction:column;gap:8px">
+    <div class="blk" style="height:34px">Energy & grid · saved vs no-EMS</div>
+    <div class="blk x" style="flex:1">stacked bars: 96 blocks by source</div>
+    <div style="display:flex;gap:8px;height:52px"><div class="blk" style="flex:1">Solar</div><div class="blk" style="flex:1">Battery</div><div class="blk" style="flex:1">Genset</div></div>
+   </div>
+   <div class="note" style="margin:8px 0 14px">Energy · show the saving against a twin, never a bare number.</div>
+   <div class="wf" style="height:220px;display:flex;flex-direction:column;gap:8px">
+    <div class="blk" style="height:34px">Part passport · VBW-102</div>
+    <div style="display:flex;gap:8px;flex:1"><div class="blk" style="flex:1">kg CO₂e<br>direct / power / steel</div><div class="blk x" style="width:90px">QR</div></div>
+   </div>
+   <div class="note" style="margin-top:8px">Passport · one number per part, QR for the buyer.</div>
+  </div>
+ </div>
+</div>
+
+<!-- 9. connected services map -->
+<div class="d" id="apimap">
+ <div class="eyebrow">Connected services</div>
+ <h2>31 integrations, each one tied to something a user does</h2>
+ <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:16px">
+  <div class="lane" style="background:var(--mint2)"><div class="lt" style="color:var(--g)">Capture without typing</div>
+   <div class="grid"><div class="box"><b>E-way bills (GSP)</b><small>Steel receipts post themselves</small></div><div class="box"><b>WhatsApp Cloud</b><small>Text, photo, voice</small></div><div class="box"><b>Bhashini</b><small>Hindi voice → entry</small></div><div class="box"><b>Document AI</b><small>Mill certificates read</small></div><div class="box"><b>Claude vision</b><small>Meter photo → kWh</small></div><div class="box"><b>Smart meter (HES)</b><small>Interval kWh, MD</small></div><div class="box"><b>Modbus / MQTT</b><small>Own meters, 1-minute</small></div></div></div>
+  <div class="lane" style="background:var(--blue2)"><div class="lt" style="color:var(--blue)">Grid & weather</div>
+   <div class="grid"><div class="box"><b>IEX · PXIL · HPX</b><small>Exchange prices</small></div><div class="box"><b>Electricity Maps · WattTime</b><small>Average & marginal CO₂</small></div><div class="box"><b>Open-Meteo · Solcast · NASA POWER</b><small>Solar now, next 48 h, typical year</small></div><div class="box"><b>IMD · CEA</b><small>Warnings, state grid mix</small></div><div class="box"><b>OpenADR 3</b><small>DISCOM demand response</small></div></div></div>
+  <div class="lane" style="background:var(--amb2)"><div class="lt" style="color:var(--brown)">Plant systems</div>
+   <div class="grid"><div class="box"><b>Schneider EcoStruxure</b><small>Cross-checks the DISCOM meter</small></div><div class="box"><b>OPC UA</b><small>Machine states</small></div><div class="box"><b>AWS / Azure IoT</b><small>Gateway health</small></div><div class="box"><b>Lab LIMS · GS1</b><small>QC results, product master</small></div><div class="box"><b>Climatiq</b><small>Emission factors</small></div></div></div>
+  <div class="lane" style="background:var(--g);color:#fff"><div class="lt" style="color:var(--mint)">Money, logistics, identity</div>
+   <div class="grid"><div class="box"><b>Account Aggregator + OCEN</b><small>Green loan on verified saving</small></div><div class="box"><b>Carbonmark · FX</b><small>Credit value in ₹</small></div><div class="box"><b>ULIP + Carbon Interface</b><small>Trip carbon per dispatch</small></div><div class="box"><b>Cashfree (GSTIN · Udyam)</b><small>Supplier identity at onboarding</small></div><div class="box"><b>MCA company data</b><small>Status, directors, incorporation</small></div></div></div>
+ </div>
+</div>
+
+<!-- 10. deployment -->
+<div class="d" id="deploy">
+ <div class="eyebrow">Deployment</div>
+ <h2>Runs on one laptop today; the same code runs in the cloud tomorrow</h2>
+ <div class="row">
+  <div class="lane" style="flex:1.5;background:var(--bg)"><div class="lt" style="color:var(--mut)">Demo laptop (no Docker needed)</div>
+   <div class="grid" style="grid-template-columns:1fr 1fr 1fr"><div class="box"><b>:5173</b><small>Product web app</small></div><div class="box"><b>:8000</b><small>Product API + embedded Postgres</small></div><div class="box"><b>:9000</b><small>Dummy API hub, control room, WhatsApp simulator</small></div><div class="box"><b>:5175</b><small>Plant simulator</small></div><div class="box"><b>:5174</b><small>Demo controls (not product)</small></div><div class="box"><b>:1883</b><small>MQTT (optional)</small></div></div></div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:.8;background:var(--blue2)"><div class="lt" style="color:var(--blue)">Phones on the same Wi-Fi</div><div class="grid"><div class="box"><b>Scan the QR</b><small>Operator capture, WhatsApp, device pages</small></div><div class="box"><b>One script</b><small>Opens the firewall ports</small></div></div></div>
+  <div class="arrow">→</div>
+  <div class="lane" style="flex:1;background:var(--g);color:#fff"><div class="lt" style="color:var(--mint)">Production</div><div class="grid"><div class="box"><b>Managed Postgres + TimescaleDB</b><small>Backups, point-in-time restore</small></div><div class="box"><b>Container per service</b><small>Docker Compose today, any cloud</small></div><div class="box"><b>Live API keys</b><small>Set the base URL + key per provider</small></div></div></div>
+ </div>
+</div>
+
+</body></html>

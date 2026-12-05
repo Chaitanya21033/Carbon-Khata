@@ -272,3 +272,11 @@ def test_connected_reads_and_failure_is_clear(client, hub):
     hub.chaos.STATE["opcua"]["down"] = True
     r = client.get("/api/v1/connected/machines", headers=h)
     assert r.status_code == 502 and "Provider unavailable" in r.json()["detail"]
+
+
+def test_romanised_hindi_voice_note_is_understood():
+    """A voice note typed without a Hindi keyboard ("LPG unnees kilo") still parses to LPG 19."""
+    from mockapis.hub import extra
+    from app.services import connectors as C
+    assert C.parse_spoken(extra._hi_to_en("LPG unnees kilo"))["qty"] == 19
+    assert C.parse_spoken(extra._hi_to_en("Dizel chalees litar"))["registerId"] == "DIESEL"

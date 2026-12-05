@@ -9,11 +9,14 @@
 | | Count | Which |
 |---|---|---|
 | APIs in the list | **37** | §3 |
-| Possible to integrate if cost were no object | **31** | every entry except the 6 with no usable API |
+| Possible to integrate | **31** | every entry except the 6 with no usable API |
+| **Integrated in the product today**, each behind a dummy that behaves like the real API | **31** | all of them: the 11 below plus the 20 of the second wave (Connected services screen, `api/app/services/connectors.py`, `api/app/routers/connected.py`, `mockapis/hub/extra.py`) |
 | No usable API, whatever the budget | **6** | Grid-India, MERIT / Vidyut PRAVAH, Agmarknet (data.gov.in), FSSAI FoSCoS, Verra / Gold Standard registries, CCTS / India REC registry |
-| **Tier 1: integrated now**, each behind a dummy that behaves like the real API | **11** | Open-Meteo, NASA POWER, Electricity Maps, Climatiq, IEX member API, DISCOM smart-meter HES, OpenADR 3, WhatsApp Cloud API, GSTIN + Udyam (Cashfree), reference FX rate, Modbus/MQTT gateway |
-| **Tier 2: worth it later**, when a paying pilot or licence justifies the cost or paperwork | **10** | Solcast, WattTime, Bhashini, GST e-invoice / e-way bill, Account Aggregator, Carbonmark, IMD, CEA data API, document OCR (Document AI / Textract / Azure), lab LIMS |
-| **Tier 3: don't pursue**: possible, but redundant, low value or blocked by partnership | **10** | PXIL / HPX, Carbon Interface, Schneider EcoStruxure, OPC UA, AWS IoT / Azure IoT Hub, Claude vision, ULIP, MCA data, OCEN, GS1 DataKart |
+| **Tier 1: go live now** (first wave) | **11** | Open-Meteo, NASA POWER, Electricity Maps, Climatiq, IEX member API, DISCOM smart-meter HES, OpenADR 3, WhatsApp Cloud API, GSTIN + Udyam (Cashfree), reference FX rate, Modbus/MQTT gateway |
+| **Tier 2: go live at pilot**, when a paying pilot or licence justifies the cost or paperwork | **10** | Solcast, WattTime, Bhashini, GST e-invoice / e-way bill, Account Aggregator, Carbonmark, IMD, CEA data API, document OCR (Document AI / Textract / Azure), lab LIMS |
+| **Tier 3: keep optional**: integrated, but redundant, low value or blocked by partnership, so not worth paying for yet | **10** | PXIL / HPX, Carbon Interface, Schneider EcoStruxure, OPC UA, AWS IoT / Azure IoT Hub, Claude vision, ULIP, MCA data, OCEN, GS1 DataKart |
+
+The tiers now set the order in which to switch each dummy to its live service; every one of the 31 already works end-to-end against its dummy.
 
 **Scope advice in one line:** expand into what the grid and the MSME's own paperwork already produce (exchange prices, smart meters, DR calls, GST and e-way bills, WhatsApp). Don't spend on more carbon-factor or weather vendors (one of each is enough) or on registries that have no API yet.
 

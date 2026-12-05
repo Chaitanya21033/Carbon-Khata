@@ -544,11 +544,15 @@ SUPPLIERS = [("Sunrise Steel Traders", "20"), ("Kolhan Metal Distributors", "20"
 HINDI = {"डीज़ल": "diesel", "डीजल": "diesel", "एलपीजी": "lpg", "पेंट": "paint", "थिनर": "thinner", "लीटर": "litre", "किलो": "kg", "स्लिप": "slip",
          "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "पाँच": "5", "छह": "6", "सात": "7", "आठ": "8", "नौ": "9", "दस": "10", "उन्नीस": "19", "बीस": "20",
          "बाईस": "22", "तीस": "30", "चालीस": "40", "पचास": "50", "सी": "C", "एच": "H"}
+# Romanised Hindi, as typed on a keyboard without a Hindi layout ("LPG unnees kilo")
+HINDI.update({"dizel": "diesel", "dijal": "diesel", "litar": "litre", "kilo": "kg", "ek": "1", "teen": "3", "char": "4", "paanch": "5", "panch": "5",
+              "chhah": "6", "saat": "7", "aath": "8", "nau": "9", "das": "10", "unnees": "19", "unnis": "19", "bees": "20", "bais": "22", "baees": "22",
+              "tees": "30", "chalees": "40", "chalis": "40", "pachaas": "50", "pachas": "50"})
 
 
 def _hi_to_en(s: str) -> str:
     """The mock's 'translation': word by word, then joins slip codes (C H 2 2 9 1 → CH-2291)."""
-    words = [HINDI.get(w, w) for w in s.split()]
+    words = [HINDI.get(w, HINDI.get(w.lower(), w)) for w in s.split()]
     out = " ".join(words)
     out = re.sub(r"slip ((?:[A-Z] )+)((?:\d ?)+)", lambda m: "slip " + m.group(1).replace(" ", "") + "-" + m.group(2).replace(" ", ""), out)
     return out.strip()
