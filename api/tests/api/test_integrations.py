@@ -79,7 +79,9 @@ def test_real_url_never_gets_a_mock_key():
 
 def test_every_provider_answers_through_the_client(client):
     from app.services import integrations as I
-    for pid in ("weather", "emaps", "iex", "smartmeter", "kyb", "openadr", "nasa", "whatsapp", "fx", "climatiq"):
+    from app.services import connectors  # noqa: F401  (registers the second wave)
+    assert len(I.PROVIDERS) == 30
+    for pid in I.PROVIDERS:
         res = I.probe(pid)
         assert res["ok"], (pid, res)
         assert res["stats"]["mode"] == "mock" and res["stats"]["calls"] >= 1
@@ -209,3 +211,64 @@ def test_openadr_event_reaches_the_ems(client, hub):
     assert tw.ems.dr_events == n0 + 1 and tw.ems.stress_event_until > tw.clock
     _openadr()   # the same event is not applied twice
     assert tw.ems.dr_events == n0 + 1
+
+
+def test_ewaybills_post_steel_receipts_once(client, hub):
+    import datetime as dt
+    h = login(client, "priya@vardhan.example")
+    # find a day with inbound bills
+    for back in range(7):
+        d = (dt.date.today() - dt.timedelta(days=back)).isoformat()
+        bills = client.get(f"/api/v1/connected/ewaybills?date={d}", headers=h).json()["bills"]
+        if bills:
+            break
+    assert bills, "the dummy GSP returns inbound bills on most days"
+    a = client.post("/api/v1/connected/ewaybills/import", headers=h, json={"date": d}).json()
+    assert a["posted"] + a["held"] + a["alreadyImported"] == len(bills)
+    b = client.post("/api/v1/connected/ewaybills/import", headers=h, json={"date": d}).json()
+    assert b["posted"] == 0 and b["alreadyImported"] == len(bills)   # one bill posts once
+    ents = [e for e in client.get("/api/v1/ledger/entries?register=HR_SHEET", headers=h).json() if (e.get("docRef") or "").startswith("EWB ")]
+    assert {e["docRef"] for e in ents} >= {f"EWB {x['ewbNo']}" for x in bills}
+    assert all(x["imported"] for x in client.get(f"/api/v1/connected/ewaybills?date={d}", headers=h).json()["bills"])
+
+
+def test_whatsapp_voice_note_goes_through_bhashini(client, hub, tmp_path):
+    from mockapis.hub import extra
+    audio = b"OggS" + b"v" * 900
+    p = tmp_path / "v.ogg"
+    p.write_bytes(audio)
+    extra.TRANSCRIPTS[hashlib.sha256(audio).hexdigest()] = "डीज़ल चालीस लीटर स्लिप सी एच सात सात एक"
+    hub.MEDIA["2234567890123456"] = {"path": str(p), "mime": "audio/ogg", "sha256": "x", "size": len(audio), "url_tokens": {}}
+    assert _webhook(client, {"from": "919800000001", "id": "wamid.VOICE1", "type": "audio", "audio": {"id": "2234567890123456", "mime_type": "audio/ogg"}}).status_code == 200
+    out = [m["text"] for m in hub.CHAT if m["dir"] == "out"][-2:]
+    assert "Heard" in out[0] and "DIESEL 40 CH-771" in out[0] and ("Posted" in out[1] or "Held" in out[1])
+
+
+def test_voice_note_upload_parses_entry(client):
+    h = login(client, "ramesh@vardhan.example")
+    r = client.post("/api/v1/connected/voice-note", headers=h, files={"file": ("n.ogg", b"OggS-unknown-clip", "audio/ogg")}, data={"post": "false"}).json()
+    assert r["hindi"] and r["parsed"] and r["parsed"]["qty"] > 0 and "ledger" not in r
+
+
+def test_green_loan_consent_to_offers(client):
+    h = login(client, "owner@vardhan.example")
+    r = client.post("/api/v1/connected/green-loan", headers=h, json={"amount": 2500000})
+    j = r.json()
+    assert r.status_code == 200 and j["consent"] == "READY" and j["bank"]["months"] == 12 and len(j["offers"]) == 3
+    assert client.post("/api/v1/connected/green-loan", headers=login(client, "ramesh@vardhan.example"), json={"amount": 2500000}).status_code == 403
+
+
+def test_connected_reads_and_failure_is_clear(client, hub):
+    h = login(client, "priya@vardhan.example")
+    for path in ("solar-forecast", "marginal-emissions", "weather-warnings", "grid-mix", "exchanges", "credit-prices", "machines", "gateway", "meter-crosscheck", "products"):
+        assert client.get(f"/api/v1/connected/{path}", headers=h).status_code == 200, path
+    assert client.post("/api/v1/connected/freight", headers=h, json={"vehicle": "JH05AX1234", "weightT": 4, "km": 80}).json()["kgCo2e"] > 0
+    assert client.get("/api/v1/connected/company?cin=U28999JH2009PTC012345", headers=h).json()["company_status"] == "Active"
+    cert = client.post("/api/v1/connected/certificate", headers=h, files={"file": ("mtc.pdf", b"%PDF-1.4 mtc", "application/pdf")}).json()
+    assert "heat_number" in cert["fields"]
+    meter = client.post("/api/v1/connected/meter-photo", headers=h, files={"file": ("m.jpg", b"\xff\xd8meter", "image/jpeg")}).json()
+    assert meter["reading"] > 0 and meter["unit"] == "kWh"
+    assert client.get("/api/v1/connected/lab-results?lot=WF-2604", headers=h).json()["tests"]
+    hub.chaos.STATE["opcua"]["down"] = True
+    r = client.get("/api/v1/connected/machines", headers=h)
+    assert r.status_code == 502 and "Provider unavailable" in r.json()["detail"]

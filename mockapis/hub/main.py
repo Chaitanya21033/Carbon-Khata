@@ -26,14 +26,17 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import chaos, models as M
-from .profiles import KEYS, PROFILES
+from .profiles import KEYS, PROFILES, TOKENS
 
 app = FastAPI(title="CarbonKhata mock API hub", version="1.0.0",
-              description="Local imitations of Open-Meteo, Electricity Maps, IEX member API, smart-meter HES, Cashfree verification, OpenADR 3 VTN, NASA POWER, WhatsApp Cloud API, FX and Climatiq.")
+              description="Local imitations of 30 external APIs CarbonKhata integrates (exchange, grid, utility, weather, carbon, KYB, tax, finance, messaging, language, OCR, plant protocols), in their real formats with realistic latency, jitter, rate limits and outages.")
 SIM_URL = (os.environ.get("SIM_CONTROL_URL") or "http://127.0.0.1:5175")
 WEBHOOK_URL = (os.environ.get("WHATSAPP_WEBHOOK_URL") or "http://127.0.0.1:8000/api/v1/integrations/whatsapp/webhook")
 APP_SECRET = (os.environ.get("WHATSAPP_APP_SECRET") or "mock-wa-app-secret")
 IST = M.IST
+
+
+ERR_FMT: dict = {}   # provider-specific error bodies registered by extra.py
 
 
 # ============================================================ shared gate: auth → outage → rate limit → latency/errors
@@ -56,7 +59,9 @@ def _err(pid: str, status: int, msg: str, code: str = "") -> JSONResponse:
         body = {"detail": msg}
     elif pid in ("electricitymaps", "fx"):
         body = {"message": msg} if pid == "fx" else {"error": msg}
-    else:  # iex, hes (assumed formats)
+    elif pid in ERR_FMT:
+        body = ERR_FMT[pid](status, msg)
+    else:  # iex, hes and other assumed formats
         body = {"error": {"code": code or str(status), "message": msg}}
     headers = {}
     if status == 429:
@@ -75,8 +80,11 @@ def _auth(pid: str, req: Request) -> tuple[bool, str]:
     if kind == "x-client-id":
         cid, sec = h.get("x-client-id", ""), h.get("x-client-secret", "")
         return (cid, sec) == KEYS[pid], cid
+    if isinstance(kind, tuple):            # ("header", name): key in a named header; ("token", name): issued token in a header
+        v = h.get(kind[1], "").removeprefix("Bearer ").strip()
+        return (v in TOKENS.get(pid, ())) if kind[0] == "token" else v == KEYS[pid], v
     tok = h.get("authorization", "").removeprefix("Bearer ").strip()
-    ok = tok == KEYS[pid] or (pid == "openadr" and tok in ISSUED_TOKENS) or (pid == "openadr" and tok == "mock-bl-token")
+    ok = tok == KEYS[pid] or tok in TOKENS.get(pid, ()) or (pid == "openadr" and tok in ISSUED_TOKENS) or (pid == "openadr" and tok == "mock-bl-token")
     return ok, tok
 
 
@@ -525,7 +533,8 @@ async def wa_media_dl(media_id: str, tk: str, req: Request):
 
 
 @app.post("/_whatsapp/send", tags=["WhatsApp simulator"])
-async def wa_sim_send(from_: str = Form("919800000001", alias="from"), name: str = Form("Ramesh"), text: str = Form(""), image: UploadFile | None = File(None)):
+async def wa_sim_send(from_: str = Form("919800000001", alias="from"), name: str = Form("Ramesh"), text: str = Form(""), image: UploadFile | None = File(None),
+                      voice: str = Form(""), audio: UploadFile | None = File(None)):
     """Simulates the operator's phone: builds the exact webhook Meta would POST, signs it, and delivers it to CarbonKhata."""
     ts = str(int(time.time()))
     msg: dict = {"from": from_, "id": f"wamid.{secrets.token_hex(12)}", "timestamp": ts}
@@ -537,6 +546,17 @@ async def wa_sim_send(from_: str = Form("919800000001", alias="from"), name: str
         p.write_bytes(data)
         MEDIA[mid] = {"path": str(p), "mime": image.content_type or "image/jpeg", "sha256": base64.b64encode(hashlib.sha256(data).digest()).decode(), "size": len(data), "url_tokens": {}}
         msg.update(type="image", image={"caption": text, "mime_type": MEDIA[mid]["mime"], "sha256": MEDIA[mid]["sha256"], "id": mid})
+    elif voice or (audio is not None and audio.filename):
+        # a voice note: the operator speaks (in Hindi) what is typed; the hub remembers it so the Bhashini mock "hears" it
+        data = await audio.read() if (audio is not None and audio.filename) else b"OggS" + secrets.token_bytes(1800)
+        MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+        mid = str(10**15 + secrets.randbelow(9 * 10**15))
+        p = MEDIA_DIR / f"{mid}.ogg"
+        p.write_bytes(data)
+        MEDIA[mid] = {"path": str(p), "mime": "audio/ogg; codecs=opus", "sha256": base64.b64encode(hashlib.sha256(data).digest()).decode(), "size": len(data), "url_tokens": {}}
+        if text:
+            extra.TRANSCRIPTS[hashlib.sha256(data).hexdigest()] = text
+        msg.update(type="audio", audio={"mime_type": "audio/ogg; codecs=opus", "sha256": MEDIA[mid]["sha256"], "id": mid, "voice": True})
     else:
         msg.update(type="text", text={"body": text})
     payload = {"object": "whatsapp_business_account", "entry": [{"id": "WABA-DEMO-001", "changes": [{"value": {
@@ -544,7 +564,7 @@ async def wa_sim_send(from_: str = Form("919800000001", alias="from"), name: str
         "contacts": [{"profile": {"name": name}, "wa_id": from_}], "messages": [msg]}, "field": "messages"}]}]}
     raw = json.dumps(payload).encode()
     sig = "sha256=" + hmac.new(APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()
-    CHAT.append({"dir": "in", "from": from_, "text": text, "image": msg.get("type") == "image", "t": time.time(), "id": msg["id"]})
+    CHAT.append({"dir": "in", "from": from_, "text": text, "image": msg.get("type") == "image", "voice": msg.get("type") == "audio", "t": time.time(), "id": msg["id"]})
     try:
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.post(WEBHOOK_URL, content=raw, headers={"Content-Type": "application/json", "X-Hub-Signature-256": sig})
@@ -597,6 +617,11 @@ async def admin_log():
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def admin_page():
     return (Path(__file__).parent / "admin.html").read_text(encoding="utf-8")
+
+
+from . import extra  # noqa: E402  (the other 20 providers)
+
+extra.register(app, gate, done, _sim_incomer, ERR_FMT)
 
 
 def main():

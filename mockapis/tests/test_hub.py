@@ -159,3 +159,26 @@ def test_chaos_outage_rate_limit_and_stats():
     assert 429 in codes
     st = {p["id"]: p for p in c.get("/_admin/api/providers").json()}
     assert st["whatsapp"]["rate_limited"] >= 1 and st["fx"]["requests"] >= 2
+
+
+def test_second_wave_requires_auth_and_answers():
+    import base64 as b64
+    from mockapis.hub.extra import gtin_for
+    B = lambda k: {"Authorization": f"Bearer {k}"}
+    assert c.get("/solcast/rooftop_sites/x/forecasts").status_code == 401
+    assert len(c.get("/solcast/rooftop_sites/x/forecasts", headers=B("mock-solcast-key")).json()["forecasts"]) == 96
+    assert c.get("/watttime/login", headers={"Authorization": "Basic " + b64.b64encode(b"ck-demo:wrong").decode()}).status_code == 401
+    assert c.post("/ewaybill/v1.03/auth", headers={"gspappid": "x", "gspappsecret": "y"}, json={"action": "ACCESSTOKEN", "username": "u"}).status_code == 401
+    assert c.get("/ewaybill/v1.03/ewayapi/GetEwayBillsofOtherParty", params={"date": "01/12/2026"}, headers={"authtoken": "forged"}).status_code == 401
+    assert c.get(f"/gs1/datakart/v1/products/{gtin_for('MC50')[:-1]}0", headers=B("mock-gs1-key")).status_code in (404, 422)
+    r = c.post("/anthropic/v1/messages", headers={"x-api-key": "mock-claude-key"}, json={})
+    assert r.status_code == 400 and r.json()["type"] == "error"   # anthropic-version header is required
+    assert c.post("/aa/v2/Consent", headers={"client_api_key": "mock-aa-key"}, json={"ConsentDetail": {"Customer": {"id": "nobody"}}}).status_code == 400
+
+
+def test_ewaybill_gstins_are_valid():
+    import datetime as dt
+    from mockapis.hub.extra import _ewbs
+    for k in range(20):
+        for b in _ewbs(dt.date(2026, 11, 1) + dt.timedelta(days=k), "20AAACV1234F1Z3"):
+            assert gstin_checksum_ok(b["fromGstin"]) and len(b["fromGstin"]) == 15

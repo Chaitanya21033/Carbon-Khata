@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from . import events
 from .config import settings
 from .live import registry
-from .routers import core, ops, whatsapp
+from .routers import connected, core, ops, whatsapp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -35,6 +35,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.co
 app.include_router(core.r)
 app.include_router(ops.r)
 app.include_router(whatsapp.r)
+app.include_router(connected.r)
 
 
 def _openapi():

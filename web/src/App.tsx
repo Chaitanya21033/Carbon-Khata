@@ -15,6 +15,7 @@ import { Credits, Brsr } from './screens/Sustain';
 import Cluster from './screens/Cluster';
 import Onboarding from './screens/Onboarding';
 import SourcesDrawer from './screens/Sources';
+import Connected from './screens/Connected';
 import { PhoneDrawer, useNetwork } from './ui/Shopfloor';
 import Batches, { BatchPublic } from './screens/Batches';
 import { PartPublic } from './screens/Oem';
@@ -33,6 +34,8 @@ const ALL: Record<string, Omit<R, 'layer'>> = {
   batches: { id: 'batches', label: 'Batch tracing (FMCG)', short: 'Batches', icon: 'qr', el: Batches },
   credits: { id: 'credits', label: 'Credits & BRSR', short: 'Credits', icon: 'shield', el: CreditsBrsr },
   cluster: { id: 'cluster', label: 'Cluster symbiosis', short: 'Cluster', icon: 'users', el: Cluster },
+  connected: { id: 'connected', label: 'Connected services', short: 'Connected', icon: 'globe', el: () => <Connected /> },
+  connectedfm: { id: 'connectedfm', label: 'Connected services', short: 'Connected', icon: 'globe', el: () => <Connected fmcg /> },
   onboarding: { id: 'onboarding', label: 'Onboard a supplier', short: 'Onboard', icon: 'layers', el: Onboarding },
   suppliers: { id: 'suppliers', label: 'Supplier overview', short: 'Suppliers', icon: 'grid', el: OemOverview },
   programme: { id: 'programme', label: 'Supplier programme', short: 'Programme', icon: 'kanban', el: OemProgramme },
@@ -44,13 +47,13 @@ const ALL: Record<string, Omit<R, 'layer'>> = {
 };
 const ROLE_ROUTES: Record<Role, [string, string][]> = {
   operator: [['capture', 'Shop floor'], ['live', 'Shop floor']],
-  custodian: [['live', 'Measure'], ['capture', 'Measure'], ['energy', 'Optimise'], ['parts', 'Report'], ['credits', 'Monetise'], ['cluster', 'Scale'], ['onboarding', 'Scale']],
-  owner: [['live', 'Measure'], ['capture', 'Measure'], ['energy', 'Optimise'], ['parts', 'Report'], ['credits', 'Monetise'], ['cluster', 'Scale'], ['onboarding', 'Scale']],
+  custodian: [['live', 'Measure'], ['capture', 'Measure'], ['energy', 'Optimise'], ['parts', 'Report'], ['credits', 'Monetise'], ['cluster', 'Scale'], ['onboarding', 'Scale'], ['connected', 'Connect']],
+  owner: [['live', 'Measure'], ['capture', 'Measure'], ['energy', 'Optimise'], ['parts', 'Report'], ['credits', 'Monetise'], ['cluster', 'Scale'], ['onboarding', 'Scale'], ['connected', 'Connect']],
   oem: [['suppliers', 'Supply chain'], ['parts', 'Passports'], ['programme', 'Supply chain']],
   cluster: [['cluster', 'Cluster']],
-  admin: [['admin', 'Platform'], ['pipeline', 'Platform'], ['dqc', 'Platform'], ['libraries', 'Platform'], ['audit', 'Platform'], ['onboarding', 'Scale'], ['live', 'Demo plant'], ['energy', 'Demo plant'], ['batches', 'Demo plant'], ['cluster', 'Demo plant']],
+  admin: [['admin', 'Platform'], ['pipeline', 'Platform'], ['dqc', 'Platform'], ['libraries', 'Platform'], ['audit', 'Platform'], ['onboarding', 'Scale'], ['live', 'Demo plant'], ['energy', 'Demo plant'], ['batches', 'Demo plant'], ['cluster', 'Demo plant'], ['connected', 'Demo plant']],
 };
-const FMCG_ROUTES: [string, string][] = [['batches', 'Report'], ['cluster', 'Scale']];
+const FMCG_ROUTES: [string, string][] = [['batches', 'Report'], ['cluster', 'Scale'], ['connectedfm', 'Connect']];
 const BRAND_ROUTES: [string, string][] = [['batches', 'Passports']];
 /** Routes depend on role and on the kind of tenant (vehicle OEM vs FMCG brand; body-builder vs co-packer). */
 const routesFor = (role: Role, tenantId?: string, tenantKind?: string): R[] =>

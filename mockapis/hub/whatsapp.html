@@ -14,15 +14,16 @@ select{padding:8px;border-radius:8px}.hint{font-size:12px;color:#556;padding:0 1
 </style></head><body>
 <header><b>CarbonKhata Bot (simulated WhatsApp)</b><small>Messages go to CarbonKhata exactly as Meta's webhook would deliver them</small></header>
 <div id="chat"></div>
-<div class="hint">Try: <b>DIESEL 40 CH-2291</b> · <b>LPG 19</b> · <b>help</b> · or attach a photo of a slip / meter (caption becomes the slip no.)</div>
+<div class="hint">Try: <b>DIESEL 40 CH-2291</b> · <b>LPG 19</b> · <b>help</b> · attach a photo (caption = slip no.) · or tick 🎤 and type what is said in Hindi, e.g. <b>डीज़ल चालीस लीटर स्लिप सी एच दो दो नौ एक</b> (goes through Bhashini)</div>
 <form id="f"><select name="from" title="Sender"><option value="919800000001">Ramesh (operator)</option><option value="919800000002">Priya (custodian)</option><option value="919811111111">Unknown number</option></select>
 <label class="btn">📷<input type="file" name="image" accept="image/*" capture="environment" hidden></label>
+<label class="btn" title="Send as a voice note (Hindi)"><input type="checkbox" name="voice" value="1"> 🎤</label>
 <input type="text" name="text" placeholder="Message or photo caption" autocomplete="off"><button>Send</button></form>
 <script>
 const chat=document.getElementById('chat'),f=document.getElementById('f');
-function draw(ms){chat.innerHTML=ms.map(m=>`<div class="m ${m.dir}">${m.image?'📷 Photo ':''}${(m.text||'').replace(/</g,'&lt;')}<small>${new Date(m.t*1000).toLocaleTimeString()}</small></div>`).join('');chat.scrollTop=1e9}
+function draw(ms){chat.innerHTML=ms.map(m=>`<div class="m ${m.dir}">${m.image?'📷 Photo ':''}${m.voice?'🎤 Voice note: ':''}${(m.text||'').replace(/</g,'&lt;')}<small>${new Date(m.t*1000).toLocaleTimeString()}</small></div>`).join('');chat.scrollTop=1e9}
 function load(){fetch('/_whatsapp/chat').then(r=>r.json()).then(draw)}
 f.onsubmit=e=>{e.preventDefault();const fd=new FormData(f);const nm=f.from.options[f.from.selectedIndex].text.split(' ')[0];fd.append('name',nm);
-if(!fd.get('text')&&!(fd.get('image')&&fd.get('image').size))return;fetch('/_whatsapp/send',{method:'POST',body:fd}).then(()=>{f.text.value='';f.image.value='';setTimeout(load,300);setTimeout(load,2500)})};
+if(!fd.get('text')&&!(fd.get('image')&&fd.get('image').size))return;fetch('/_whatsapp/send',{method:'POST',body:fd}).then(()=>{f.text.value='';f.image.value='';f.voice.checked=false;setTimeout(load,300);setTimeout(load,2500)})};
 load();setInterval(load,2000);
 </script></body></html>

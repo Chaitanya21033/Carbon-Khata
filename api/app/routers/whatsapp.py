@@ -26,7 +26,7 @@ from ..services import integrations
 
 r = APIRouter(prefix="/api/v1/integrations/whatsapp", tags=["whatsapp"])
 log = logging.getLogger("carbonkhata.whatsapp")
-HELP = ("Send a register entry as: REGISTER QTY [SLIP]\n"
+HELP = ("Send a register entry as: REGISTER QTY [SLIP], or say it in Hindi in a voice note\n"
         "e.g. DIESEL 40 CH-2291 · LPG 19 · CO2_GAS 30 · HR_SHEET 3200 · PAINT 22\n"
         "Or send a photo of a slip / meter. The caption becomes the slip number.")
 ALIASES = {"CO2": "CO2_GAS", "STEEL": "HR_SHEET", "HR": "HR_SHEET", "OIL": "HYD_OIL", "SCRAP": "SCRAP_HR"}
@@ -82,8 +82,10 @@ def handle(m: dict, profile_name: str | None):
             _image(ctx, phone, m)
         elif m.get("type") == "text":
             _text(ctx, phone, m)
+        elif m.get("type") == "audio":
+            _voice(ctx, phone, m)
         else:
-            integrations.whatsapp_send(phone, "Only photos and text entries are supported.\n" + HELP)
+            integrations.whatsapp_send(phone, "Only photos, voice notes and text entries are supported.\n" + HELP)
     except Exception as e:  # never let one message kill the worker
         log.exception("WhatsApp message failed")
         integrations.whatsapp_send(phone, f"Sorry, that did not go through ({type(e).__name__}). Please try again.")
@@ -134,3 +136,22 @@ def _text(ctx: Ctx, phone: str, m: dict):
         integrations.whatsapp_send(phone, "Already received.")
     else:
         integrations.whatsapp_send(phone, f"✅ Posted: {reg} {mm.group(2)}{' · slip ' + mm.group(3) if mm.group(3) else ''}.")
+
+
+def _voice(ctx: Ctx, phone: str, m: dict):
+    """Voice note in Hindi → Bhashini (speech to text, then English) → the same entry path as a typed message."""
+    from ..services import connectors as C
+    from ..services.integrations import ProviderError
+    try:
+        data, _mime = integrations.whatsapp_media(m["audio"]["id"])
+        t = C.bhashini_transcribe(data, "ogg")
+    except ProviderError as e:
+        integrations.whatsapp_send(phone, f"Could not transcribe the voice note ({e}). Please type the entry instead.")
+        return
+    p = C.parse_spoken(t["english"])
+    if not p:
+        integrations.whatsapp_send(phone, f"Heard: “{t['hindi']}” ({t['english']}), but could not find a register and quantity.\n" + HELP)
+        return
+    body = f"{p['registerId']} {p['qty']:g}" + (f" {p['docRef']}" if p["docRef"] else "")
+    integrations.whatsapp_send(phone, f"🎤 Heard: “{t['hindi']}” → {body}")
+    _text(ctx, phone, {**m, "type": "text", "text": {"body": body}})

@@ -39,6 +39,24 @@ def _openadr():
         log.debug("OpenADR poll failed: %s", e)
 
 
+def _ewaybills():
+    """Steel receipts arrive without typing: import today's inbound e-way bills for each live plant (idempotent per bill)."""
+    import datetime as dt
+    from ..db import session_scope
+    from ..models import Tenant
+    from ..routers.connected import import_ewaybills
+    from ..security import Ctx
+    from .integrations import ProviderError
+    with session_scope() as db:
+        plants = [(t.id, t.gstin) for t in db.query(Tenant).filter(Tenant.kind == "plant").all() if (t.meta or {}).get("live") and t.gstin]
+    for tid, gstin in plants:
+        ctx = Ctx(user_id="system", name="E-way bill (GSP)", email="", role="custodian", tenant_id=tid, tenant_kind="plant")
+        try:
+            import_ewaybills(ctx, tid, gstin, dt.date.today())
+        except ProviderError as e:
+            log.debug("E-way bill import failed: %s", e)
+
+
 def _save():
     from ..live import registry
     for tw in list(registry.TWINS.values()):
@@ -51,5 +69,6 @@ def start() -> BackgroundScheduler:
     s.add_job(_ems_wallclock, "cron", minute="0,15,30,45", id="ems_dispatch")
     s.add_job(_save, "interval", minutes=1, id="save_twins")
     s.add_job(_openadr, "interval", seconds=3, id="openadr_poll", max_instances=1, coalesce=True)
+    s.add_job(_ewaybills, "interval", minutes=5, id="ewaybill_import", max_instances=1, coalesce=True)
     s.start()
     return s
