@@ -4,8 +4,8 @@ import { api } from '../api/client';
 import { useSim } from '../live/LiveProvider';
 import { memberToday, useCluster } from './Cluster';
 const SITE = { name: 'Jamshedpur', zone: 'IN-EA' };
-interface SolarForecast { source: 'live' | 'simulated'; hours: { time: string; ghi: number; cloud: number }[]; note: string }
-interface GridCarbon { source: 'live' | 'simulated' | 'needs_key'; gPerKwh: number; zone: string; note: string }
+interface SolarForecast { source: 'live' | 'mock' | 'simulated'; hours: { time: string; ghi: number; cloud: number }[]; note: string }
+interface GridCarbon { source: 'live' | 'mock' | 'simulated' | 'needs_key'; gPerKwh: number; zone: string; note: string }
 /** Expected PV output (kWh) from hourly GHI for a plant of `kwp` with a 0.8 performance ratio. */
 const pvKwh = (hours: SolarForecast['hours'], kwp: number) => hours.reduce((s, h) => s + (h.ghi / 1000) * kwp * 0.8, 0);
 import { BLOCKS, CEA_EF, landed, SOURCE_COLOR, SOURCE_LABEL, SOURCES, type Source } from '../live/grid';
@@ -112,7 +112,7 @@ function ExternalPanels({ kwp, cea }: { kwp: number; cea: number }) {
   return (
     <div className="grid g3">
       <div className="card span2">
-        <div className="card-head"><div><h3>Solar forecast, next 48 hours</h3><p className="xs muted">{sf?.note ?? 'Loading…'}</p></div><Chip tone={sf?.source === 'live' ? 'ok' : 'warn'}>{sf ? (sf.source === 'live' ? 'Open-Meteo · live' : 'simulated') : '…'}</Chip></div>
+        <div className="card-head"><div><h3>Solar forecast, next 48 hours</h3><p className="xs muted">{sf?.note ?? 'Loading…'}</p></div><Chip tone={srcTone(sf?.source)}>{sf ? srcLabel('Open-Meteo', sf.source) : '…'}</Chip></div>
         <div className="row" style={{ alignItems: 'flex-end', gap: 2, height: 110, flexWrap: 'nowrap' }}>
           {hours.map((h) => <div key={h.time} title={`${h.time.replace('T', ' ')} · ${Math.round(h.ghi)} W/m² · cloud ${h.cloud}%`} style={{ flex: 1, height: `${(h.ghi / max) * 100}%`, minHeight: 1, background: 'var(--c4)', opacity: 0.35 + 0.65 * (1 - h.cloud / 100), borderRadius: 2 }} />)}
         </div>
@@ -120,11 +120,37 @@ function ExternalPanels({ kwp, cea }: { kwp: number; cea: number }) {
         <p className="small" style={{ marginTop: 6 }}>Expected from the {kwp} kWp roof: <strong>{Math.round(pvKwh(hours.slice(0, 24), kwp)).toLocaleString('en-IN')} kWh</strong> next 24 h, <strong>{Math.round(pvKwh(tomorrow, kwp)).toLocaleString('en-IN')} kWh</strong> the day after. The optimiser uses this to decide how much battery to keep for the evening peak.</p>
       </div>
       <div className="card stack-sm">
-        <div className="row-between"><h3>Grid carbon now</h3><Chip tone={gc?.source === 'live' ? 'ok' : gc?.source === 'needs_key' ? 'info' : 'warn'}>{gc ? (gc.source === 'live' ? 'Electricity Maps · live' : gc.source === 'needs_key' ? 'needs key' : 'simulated') : '…'}</Chip></div>
+        <div className="row-between"><h3>Grid carbon now</h3><Chip tone={srcTone(gc?.source)}>{gc ? srcLabel('Electricity Maps', gc.source) : '…'}</Chip></div>
         <div className="k-value num" style={{ fontFamily: 'var(--font-head)', fontSize: 34, fontWeight: 700 }}>{gc ? gc.gPerKwh : '—'} <span className="xs muted">g CO₂/kWh</span></div>
         <span className="xs muted">Zone {gc?.zone ?? SITE.zone} · CEA annual average {Math.round(cea * 1000)} g/kWh for BRSR.</span>
         <span className="xs muted">{gc?.note}</span>
       </div>
+      <SolarPotentialCard kwp={kwp} />
+    </div>
+  );
+}
+
+const srcTone = (s?: string) => (s === 'live' ? 'ok' : s === 'mock' ? 'info' : 'warn');
+const srcLabel = (name: string, s: string) => (s === 'live' ? `${name} · live` : s === 'mock' ? `${name} · dummy API` : s === 'needs_key' ? 'needs key' : 'modelled');
+interface SolarPotential { source: string; annualKwhPerM2Day: number; monthly?: Record<string, number>; kwp: number; expectedMwhPerYear: number; note: string }
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/** Long-term solar resource (NASA POWER climatology): what the roof should yield in a typical year, month by month. */
+function SolarPotentialCard({ kwp }: { kwp: number }) {
+  const sp = useQuery({ queryKey: ['energy', 'solar-potential', kwp], queryFn: () => api<SolarPotential>(`/energy/solar-potential?kwp=${kwp}`), staleTime: 3_600_000 }).data ?? null;
+  const mon = MONTHS.map((m) => sp?.monthly?.[m] ?? 0);
+  const max = Math.max(1, ...mon);
+  return (
+    <div className="card span3 stack-sm">
+      <div className="card-head"><div><h3>Solar resource at this site, typical year</h3><p className="xs muted">{sp?.note ?? 'Loading…'}</p></div><Chip tone={srcTone(sp?.source)}>{sp ? srcLabel('NASA POWER', sp.source) : '…'}</Chip></div>
+      <div className="row" style={{ gap: 18, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div><div className="num" style={{ fontFamily: 'var(--font-head)', fontSize: 28, fontWeight: 700 }}>{sp ? fmt(sp.expectedMwhPerYear, 1) : '—'} <span className="xs muted">MWh / year</span></div>
+          <span className="xs muted">from {kwp} kWp at {sp ? fmt(sp.annualKwhPerM2Day, 2) : '—'} kWh/m²/day, performance ratio 0.8</span></div>
+        {sp?.monthly && <div className="row" style={{ alignItems: 'flex-end', gap: 3, height: 60, flex: 1, minWidth: 220, flexWrap: 'nowrap' }}>
+          {mon.map((v, i) => <div key={MONTHS[i]} title={`${MONTHS[i]}: ${fmt(v, 2)} kWh/m²/day`} style={{ flex: 1, height: `${(v / max) * 100}%`, background: 'var(--c4)', borderRadius: 2 }} />)}
+        </div>}
+      </div>
+      <span className="xs muted">Used to size the next solar expansion and to check the roof's actual yield against what the site should deliver.</span>
     </div>
   );
 }
@@ -172,7 +198,7 @@ export default function Energy() {
       <PageHead title="Energy & grid" sub={<>Grid-aware dispatch every 15 minutes, using exchange prices, the DISCOM tariff, solar, a battery and a gas genset. {cl.date} {cl.time}. <Chip tone={ems.settings.enabled ? 'ok' : 'warn'}>{ems.settings.enabled ? 'Optimiser ON' : 'Optimiser OFF (comparison)'}</Chip></>} />
       <ClusterPoolCard />
       <ExternalPanels kwp={e.ems.solarKwp} cea={CEA_EF} />
-      <div className="banner info"><Icon name="info" />Market feed is simulated in the shape of IEX day-ahead, green day-ahead and real-time markets (96 blocks a day). In production this reads a licensed market-data feed; buying on the exchange needs open-access approval, available for green power from 100 kW.</div>
+      <div className="banner info"><Icon name="info" />Exchange prices (IEX day-ahead, green day-ahead and real-time, 96 blocks a day) come through the exchange-data adapter: in this demo from the dummy IEX API on port 9000, in production from a trading member's licensed feed. If the feed fails, the market model takes over; buying on the exchange needs open-access approval, available for green power from 100 kW.</div>
       <div className="grid g6">
         <Kpi label="Real-time price" value={`₹${mb.rtm.toFixed(2)}`} unit="/kWh" tone={mb.rtm >= 8 ? 'block' : mb.rtm <= 4 ? 'ok' : undefined} sub={`Block ${blk + 1}/96 · DISCOM ₹${L.discom.toFixed(2)}`} />
         <Kpi label="Grid stress" value={mb.stress} unit="/100" tone={mb.stress >= 70 ? 'block' : mb.stress >= 45 ? 'warn' : 'ok'} sub={`Marginal ${mb.marginalEf.toFixed(2)} kg CO₂/kWh`} />

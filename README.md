@@ -36,6 +36,7 @@ powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 -Demo
 | Product | http://localhost:5173 |
 | Demo controls (separate app) | http://localhost:5174 |
 | API docs | http://localhost:8000/docs |
+| Dummy external APIs (control room, WhatsApp simulator) | http://localhost:9000/_admin · http://localhost:9000/_whatsapp |
 
 Tests: `scripts\test.ps1`. Step-by-step setup is in **[docs/runbook.md](docs/runbook.md)**.
 
@@ -46,10 +47,11 @@ Tests: `scripts\test.ps1`. Step-by-step setup is in **[docs/runbook.md](docs/run
 | `api/` | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2. Domain logic (`app/domain`), live twin and MQTT ingestion (`app/live`), services, routers, seed, tests |
 | `web/` | React 18, Vite and TypeScript product UI, using TanStack Query and Server-Sent Events |
 | `sim/` | Plant simulator service (MQTT and REST, like real devices) and the demo-control panel (`sim/control-panel`) |
+| `mockapis/` | Dummy-API hub (:9000): IEX, smart-meter HES, OpenADR 3, WhatsApp Cloud API, Cashfree, Open-Meteo, NASA POWER, Electricity Maps, FX, Climatiq, in their real formats, with realistic latency, rate limits and outage controls. See [api-integrations.md](docs/api-integrations.md) |
 | `demo_data/` | Dummy-data generators for the FMCG line and the cluster members (simulator and seed only) |
 | `infra/` | `docker-compose.yml` (PostgreSQL 16 / TimescaleDB, Mosquitto) and `.env.example` |
 | `scripts/` | `setup.ps1`, `dev.ps1`, `seed.ps1`, `test.ps1` |
-| `docs/` | [architecture](docs/architecture.md), [API](docs/api.md), [runbook](docs/runbook.md), [decisions](docs/decisions.md), [demo script](docs/demo-script.md), [plan](docs/plan.md) |
+| `docs/` | [architecture](docs/architecture.md), [API](docs/api.md), [runbook](docs/runbook.md), [decisions](docs/decisions.md), [external APIs: cost-benefit](docs/api-integrations.md), [demo script](docs/demo-script.md), [plan](docs/plan.md) |
 | `reference/` | The original client-side prototype (the functional spec). Its 38 tests still pass |
 
 ## Tests

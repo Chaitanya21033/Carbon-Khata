@@ -12,6 +12,8 @@ if (Use-Docker) {
 $failed = 0
 Say 'Backend: domain (ported reference tests), integration (EMS + simulator), API'
 Push-Location (Join-Path $Root 'api'); & $Py -m pytest -q; if ($LASTEXITCODE -ne 0) { $failed++ }; Pop-Location
+Say 'Dummy external APIs (schemas, auth, chaos)'
+$env:MOCK_FAST = '1'; & $Py -m pytest -q mockapis/tests; if ($LASTEXITCODE -ne 0) { $failed++ }; Remove-Item Env:MOCK_FAST
 Say 'Simulator'
 Push-Location (Join-Path $Root 'sim'); & $Py -m pytest -q tests; if ($LASTEXITCODE -ne 0) { $failed++ }; Pop-Location
 Say 'Frontend (vitest)'

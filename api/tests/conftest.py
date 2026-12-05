@@ -11,3 +11,8 @@ assert os.environ["DATABASE_URL"] == "embedded-test" or os.environ["DATABASE_URL
 os.environ["MQTT_ENABLED"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["OPEN_METEO_ENABLED"] = "false"
+# External APIs point at a test instance of the dummy-API hub (started by the integration tests; elsewhere unreachable → fallbacks).
+os.environ["MOCK_HUB_URL"] = "http://127.0.0.1:19099"
+os.environ["MOCK_FAST"] = "1"
+import tempfile  # noqa: E402
+os.environ["STORAGE_DIR"] = tempfile.mkdtemp(prefix="ck-captures-")   # test uploads never land in the real captures/ folder

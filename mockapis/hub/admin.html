@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarbonKhata · Mock API hub</title>
+<style>
+:root{--bg:#0f1714;--card:#17221e;--line:#25332d;--text:#e7efe9;--muted:#93a69c;--ok:#3fbf7f;--warn:#f2a900;--bad:#f0524a;--accent:#2ec4b6}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:20px;margin:0}small,.muted{color:var(--muted)}a{color:var(--accent)}
+main{padding:18px 22px;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}.ok{background:#173a2a;color:var(--ok)}.bad{background:#3d1c1a;color:var(--bad)}.warn{background:#3a2f12;color:var(--warn)}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.kv div{background:#111a17;border-radius:8px;padding:6px 8px}.kv b{display:block;font-size:16px}
+button{background:#22312b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}button:hover{border-color:var(--accent)}
+button.on{background:var(--bad);border-color:var(--bad);color:#fff}code{font-size:12px;color:#b9d3c6;word-break:break-all}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+section.log{grid-column:1/-1}
+</style></head><body>
+<header><h1>Mock API hub</h1><small>Local stand-ins for every external API CarbonKhata calls · real formats, latency, jitter, rate limits and outages · <a href="/docs" target="_blank">API docs</a> · <a href="/_whatsapp" target="_blank">WhatsApp phone simulator</a></small></header>
+<main id="cards"></main>
+<main><section class="card log"><div class="row"><b>Recent requests</b><small class="muted">newest first</small></div><table><thead><tr><th>time</th><th>provider</th><th>path</th><th>status</th><th>ms</th></tr></thead><tbody id="log"></tbody></table></section></main>
+<script>
+const $=s=>document.querySelector(s);
+const patch=(id,b)=>fetch('/_admin/api/providers/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(load);
+function card(p){const st=p.down?'<span class="pill bad">OUTAGE</span>':p.maintenance?'<span class="pill warn">maintenance</span>':p.slow>1?'<span class="pill warn">slow ×'+p.slow+'</span>':p.error_rate>0.1?'<span class="pill warn">error burst</span>':'<span class="pill ok">up</span>';
+const v=x=>x==null?'—':x;return `<div class="card"><div class="row"><b>${p.name}</b>${st}</div>
+<small class="muted">${p.format}</small><code>real: ${p.real}</code>
+<div class="kv"><div><small>requests</small><b>${p.requests}</b></div><div><small>p50 ms</small><b>${v(p.observed_p50)}</b></div><div><small>p95 ms</small><b>${v(p.observed_p95)}</b></div><div><small>jitter ms</small><b>${v(p.jitter_ms)}</b></div>
+<div><small>errors</small><b>${p.errors}</b></div><div><small>429s</small><b>${p.rate_limited}</b></div><div><small>5xx rate</small><b>${(p.error_rate*100).toFixed(1)}%</b></div><div><small>limit</small><b>${p.rate_limit[0]}/${p.rate_limit[1]}s</b></div></div>
+<small class="muted">profile: p50 ${p.profile_p50} ms · p95 ${p.profile_p95} ms · timeouts ${(p.timeout_rate*100).toFixed(1)}%</small>
+<div class="row"><button class="${p.down?'on':''}" onclick="patch('${p.id}',{down:${!p.down}})">${p.down?'End outage':'Outage'}</button>
+<button onclick="patch('${p.id}',{slow:${p.slow>1?1:5}})">${p.slow>1?'Normal speed':'Slow ×5'}</button>
+<button onclick="patch('${p.id}',{error_rate:${p.error_rate>0.1?0:0.4}})">${p.error_rate>0.1?'Stop errors':'Error burst 40%'}</button>
+<button onclick="patch('${p.id}',{maintenance_minutes:10})">Maintenance 10 min</button><button onclick="patch('${p.id}',{reset:true})">Reset</button></div></div>`}
+function load(){fetch('/_admin/api/providers').then(r=>r.json()).then(ps=>$('#cards').innerHTML=ps.map(card).join(''));
+fetch('/_admin/api/log').then(r=>r.json()).then(l=>$('#log').innerHTML=l.slice(0,40).map(x=>`<tr><td>${new Date(x.t*1000).toLocaleTimeString()}</td><td>${x.provider}</td><td>${x.path}</td><td style="color:${x.status<400?'var(--ok)':'var(--bad)'}">${x.status}</td><td>${x.ms}</td></tr>`).join(''))}
+load();setInterval(load,2000);
+</script></body></html>

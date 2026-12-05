@@ -15,3 +15,5 @@ reference/node_modules/
 .venv
 captures/
 tools/
+mockapis/hub/_media/
+web/tsconfig.tsbuildinfo

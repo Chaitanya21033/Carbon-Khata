@@ -1,33 +1,59 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { api, getToken } from '../api/client';
 import { appBase } from '../ui/Qr';
 import { Chip, Drawer } from '../ui/kit';
 
-type SourceStatus = 'live' | 'simulated' | 'needs_key' | 'adapter';
-interface Source { id: string; name: string; provider: string; role: string; status: SourceStatus; note: string }
-const TONE: Record<SourceStatus, 'ok' | 'warn' | 'info' | 'neutral'> = { live: 'ok', simulated: 'warn', needs_key: 'info', adapter: 'neutral' };
-const LABEL: Record<SourceStatus, string> = { live: 'live', simulated: 'simulated', needs_key: 'needs key', adapter: 'adapter only' };
+type SourceStatus = 'live' | 'mock' | 'down' | 'simulated' | 'needs_key' | 'adapter';
+interface Stats { mode: 'mock' | 'live'; base: string; calls: number; p50: number | null; p95: number | null; jitterMs: number | null; successRate: number | null; state: 'ok' | 'degraded' | 'down'; lastError: string | null; lastOk: string | null }
+interface Source { id: string; name: string; provider: string; role: string; status: SourceStatus; note: string; stats: Stats | null }
+interface Probe { ok: boolean; ms: number; error?: string; result?: unknown }
+const TONE: Record<SourceStatus, 'ok' | 'warn' | 'info' | 'neutral' | 'block'> = { live: 'ok', mock: 'info', down: 'block', simulated: 'warn', needs_key: 'warn', adapter: 'neutral' };
+const LABEL: Record<SourceStatus, string> = { live: 'live', mock: 'dummy API', down: 'down · fallback', simulated: 'simulated', needs_key: 'needs key', adapter: 'adapter only' };
 
-/** Status of every external source, as reported by the API's integration adapters. Keys live in the server's .env. */
+/** Status of every external API as the product's own client sees it: mode, latency, jitter, success rate, circuit state. */
 export default function SourcesDrawer({ onClose }: { onClose: () => void }) {
-  const q = useQuery({ queryKey: ['sources'], queryFn: () => api<Source[]>('/sources') });
+  const q = useQuery({ queryKey: ['sources'], queryFn: () => api<Source[]>('/sources'), refetchInterval: 5000 });
+  const hub = appBase().replace(/:\d+$/, ':9000');
   return (
-    <Drawer title="Data sources & APIs" onClose={onClose} footer={<button className="btn" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? 'Checking…' : 'Re-test all'}</button>}>
+    <Drawer title="Data sources & APIs" onClose={onClose} footer={<button className="btn" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? 'Checking…' : 'Refresh'}</button>}>
       <div className="stack">
-        <p className="small muted">Every source has an adapter and a fallback, so the product keeps working. Keys are set on the server (.env), never in the browser.</p>
+        <p className="small muted">Each external API goes through one client with a timeout, retries, a circuit breaker and a last-good cache, so a slow or failed provider never stops the plant. "Dummy API" means the provider is served by the local hub on port 9000 in the real format; set the real URL and key in the server's .env to go live.</p>
+        <div className="row small" style={{ gap: 12, flexWrap: 'wrap' }}>
+          <a href={`${hub}/_admin`} target="_blank" rel="noreferrer">External-API control room (outages, slowdowns)</a>
+          <a href={`${hub}/_whatsapp`} target="_blank" rel="noreferrer">WhatsApp simulator</a>
+        </div>
         {q.isLoading && <div className="card">Checking sources…</div>}
         {q.error && <div className="banner block">Could not reach the API: {(q.error as Error).message}</div>}
-        {q.data?.map((r) => (
-          <div key={r.id} className="card stack-sm" style={{ boxShadow: 'none' }}>
-            <div className="row-between"><strong>{r.name}</strong><Chip tone={TONE[r.status]}>{LABEL[r.status]}</Chip></div>
-            <span className="xs muted">{r.provider}</span>
-            <span className="small">{r.role}</span>
-            {r.note && <span className="xs muted">{r.note}</span>}
-          </div>
-        ))}
+        {q.data?.map((r) => <SourceCard key={r.id} r={r} />)}
         <ApiLinks />
       </div>
     </Drawer>
+  );
+}
+
+function SourceCard({ r }: { r: Source }) {
+  const qc = useQueryClient();
+  const [res, setRes] = useState<Probe | null>(null);
+  const test = useMutation({ mutationFn: () => api<Probe>(`/integrations/${r.id}/probe`, { method: 'POST' }), onSuccess: (d) => { setRes(d); qc.invalidateQueries({ queryKey: ['sources'] }); }, onError: (e) => setRes({ ok: false, ms: 0, error: (e as Error).message }) });
+  const s = r.stats;
+  const ms = (v: number | null) => (v == null ? '–' : `${v} ms`);
+  return (
+    <div className="card stack-sm" style={{ boxShadow: 'none' }}>
+      <div className="row-between"><strong>{r.name}</strong><Chip tone={TONE[r.status] ?? 'neutral'}>{LABEL[r.status] ?? r.status}</Chip></div>
+      <span className="xs muted">{r.provider}</span>
+      <span className="small">{r.role}</span>
+      {s && (
+        <div className="xs" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, auto)', gap: '2px 12px' }}>
+          <span className="muted">calls</span><span className="muted">p50</span><span className="muted">p95</span><span className="muted">jitter</span><span className="muted">success</span>
+          <span>{s.calls}</span><span>{ms(s.p50)}</span><span>{ms(s.p95)}</span><span>{ms(s.jitterMs)}</span><span>{s.successRate == null ? '–' : `${Math.round(s.successRate * 1000) / 10}%`}</span>
+        </div>
+      )}
+      {r.note && <span className="xs muted" style={{ wordBreak: 'break-all' }}>{r.note}</span>}
+      {s && <div className="row-between xs"><span className="muted">{s.lastOk ? `last good answer ${new Date(s.lastOk).toLocaleTimeString()}` : 'no answer yet'}</span>
+        <button className="btn sm" onClick={() => test.mutate()} disabled={test.isPending}>{test.isPending ? 'Testing…' : 'Test now'}</button></div>}
+      {res && <div className={`banner ${res.ok ? 'ok' : 'warn'} xs`}>{res.ok ? `Answered in ${res.ms} ms.` : `Failed after ${res.ms} ms: ${res.error ?? 'fallback used'}`}</div>}
+    </div>
   );
 }
 

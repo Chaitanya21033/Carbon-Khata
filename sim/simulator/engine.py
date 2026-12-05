@@ -88,6 +88,7 @@ class SimEngine:
         self.power_cut_until = 0
         self.power_cut_was_on = False
         self.dg_litres = 0.0
+        self.register_kwh = 4_812_300.0   # incomer's cumulative import register (OBIS 1.0.1.8.0), read by the DISCOM's head-end system
         self.pf = 0.945
         self.stock = dict(stock or {})
         self.tokens: list[Token] = []
@@ -273,6 +274,7 @@ class SimEngine:
         co2_air = 450 + meters["weld"] * 2.2 + 15 * wave                       # ppm
         vals = {**meters, "incomer": imp, "solar": f["solar"], "bess": self.site.soc * 100, "genset": f["genset"],
                 "co2_stack": self._ov("co2_stack", co2_stack), "co2_flue": self._ov("co2_flue", co2_flue), "co2_air": self._ov("co2_air", co2_air)}
+        self.register_kwh += max(imp, 0) / 60   # one plant minute of import
         self.readings = vals
         for k, v in vals.items():
             h = self.history.setdefault(k, [])

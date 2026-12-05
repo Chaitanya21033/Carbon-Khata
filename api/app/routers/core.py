@@ -337,8 +337,8 @@ def meter_latest(meter_id: str, ctx: Ctx = Depends(require(*PLANT_RW, "admin")),
     """Latest cumulative register from the smart-meter feed (HES pull if configured, else the live feed)."""
     tid = plant_tenant_for(db, ctx)
     pulled = integrations.smart_meter_latest(meter_id)
-    if pulled:
-        return {**pulled, "source": "smart_meter_api"}
+    if pulled and not pulled.get("error"):
+        return pulled
     from ..live.registry import get_twin
     tw = get_twin(tid)
     last = db.scalars(select(MeterReading).where(MeterReading.tenant_id == tid, MeterReading.meter_id == meter_id).order_by(desc(MeterReading.ts)).limit(1)).first()
@@ -414,6 +414,11 @@ async def upload_document(kind: str = Form("slip"), note: str = Form(""), docRef
     """Photo or PDF from a phone or laptop (slip, meter display, bill, site). Saved on the server machine under
     captures/<date>/ with a readable name, listed for the dashboard, and announced live over SSE."""
     data = await file.read()
+    return store_document(db, ctx, kind, note, docRef, file.filename, file.content_type, data)
+
+
+def store_document(db: Session, ctx: Ctx, kind: str, note: str, docRef: str, filename: Optional[str], content_type: Optional[str], data: bytes, via: str = "app") -> dict:
+    """Save an uploaded file under captures/<date>/, record it, audit it, and announce it live. Used by the app and WhatsApp."""
     if not data:
         raise HTTPException(422, "Empty file")
     if len(data) > 25 * 1024 * 1024:
@@ -423,18 +428,18 @@ async def upload_document(kind: str = Form("slip"), note: str = Form(""), docRef
     if dup:
         raise HTTPException(409, f"V10: this file was already uploaded on {dup.created_at:%d %b %Y %H:%M}.")
     now_local = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))  # real IST wall time for file names
-    ext = Path(file.filename or "").suffix.lower() or (".jpg" if (file.content_type or "").startswith("image/") else ".bin")
+    ext = Path(filename or "").suffix.lower() or (".jpg" if (content_type or "").startswith("image/") else ".bin")
     did = L.uid("doc")
     folder = Path(settings.storage_dir) / now_local.strftime("%Y-%m-%d")
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{now_local:%H%M%S}_{_safe(kind)}_{_safe(ctx.actor)}{'_' + _safe(docRef) if docRef.strip() else ''}_{did[-6:]}{ext}"
     path = folder / name
     path.write_bytes(data)
-    fields = {"note": note.strip() or None, "docRef": docRef.strip() or None, "by": ctx.actor, "role": ctx.role, "size": len(data), "contentType": file.content_type,
+    fields = {"note": note.strip() or None, "docRef": docRef.strip() or None, "by": ctx.actor, "role": ctx.role, "size": len(data), "contentType": content_type, "via": via,
               "savedAs": str(path.relative_to(Path(settings.storage_dir).parent)) if Path(settings.storage_dir).parent in path.parents else str(path)}
-    d = Document(id=did, tenant_id=ctx.tenant_id, kind=kind if kind in KINDS else "site", filename=file.filename or name, path=str(path), sha256=sha, fields=fields)
+    d = Document(id=did, tenant_id=ctx.tenant_id, kind=kind if kind in KINDS else "site", filename=filename or name, path=str(path), sha256=sha, fields=fields)
     db.add(d)
-    audit(db, ctx.actor, ctx.role, "document_upload", KINDS.get(kind, kind), f"{name} ({len(data) // 1024} KB) sha256:{sha[:12]}…", ctx.tenant_id, commit=False)
+    audit(db, ctx.actor, ctx.role, "document_upload", KINDS.get(kind, kind), f"{name} ({len(data) // 1024} KB, via {via}) sha256:{sha[:12]}…", ctx.tenant_id, commit=False)
     db.commit()
     out = doc_json(d)
     from .. import events
@@ -442,8 +447,8 @@ async def upload_document(kind: str = Form("slip"), note: str = Form(""), docRef
     from ..live.registry import get_twin, push_snapshot
     tw = get_twin(ctx.tenant_id)
     if tw:
-        tw.packet("docs", "entry", f"Photo: {KINDS.get(kind, kind).lower()} from {ctx.actor}")
-        tw.log("flow", f"{ctx.actor} uploaded a photo ({KINDS.get(kind, kind).lower()}{', ' + docRef if docRef.strip() else ''}). Saved as {name}.")
+        tw.packet("docs", "entry", f"Photo: {KINDS.get(kind, kind).lower()} from {ctx.actor}{' (WhatsApp)' if via == 'whatsapp' else ''}")
+        tw.log("flow", f"{ctx.actor} uploaded a photo{' by WhatsApp' if via == 'whatsapp' else ''} ({KINDS.get(kind, kind).lower()}{', ' + docRef if docRef.strip() else ''}). Saved as {name}.")
         push_snapshot(tw, True)
     return out
 
@@ -808,7 +813,17 @@ def audit_verify(ctx: Ctx = Depends(require("admin")), db: Session = Depends(get
 
 @r.get("/sources", tags=["admin"])
 def sources(ctx: Ctx = Depends(current)):
+    """Every external API: mode (mock / live), measured p50 / p95 latency, jitter, success rate, last error."""
     return integrations.sources()
+
+
+@r.post("/integrations/{provider}/probe", tags=["admin"])
+def probe(provider: str, ctx: Ctx = Depends(require("admin", "owner", "custodian"))):
+    """Make one real call to a provider now and report latency and the (mapped) answer."""
+    try:
+        return integrations.probe(provider)
+    except KeyError:
+        raise HTTPException(404, "Unknown provider")
 
 
 @r.get("/admin/overview", tags=["admin"])

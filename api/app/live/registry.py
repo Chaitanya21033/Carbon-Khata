@@ -319,3 +319,17 @@ def stop_mqtt():
             save_state(tw)
         except Exception:
             pass
+
+
+def apply_dr_event(tenant_id: str, minutes: int, name: str, event_id: str):
+    """A demand-response event received from the DISCOM's VTN: the EMS treats the grid as stressed for its duration."""
+    tw = get_twin(tenant_id)
+    if tw is None:
+        return
+    with _lock:
+        tw.ems.stress_event_until = tw.clock + minutes * 60_000
+        tw.ems.dr_events += 1
+        tw.log("warn", f"DISCOM demand-response call received over OpenADR ({name}, {minutes} min, event {event_id}). EMS: battery + genset on, non-critical loads paused, exporting surplus.")
+        tw.packet("grid", "market", f"OpenADR event: {name}")
+        replan(tenant_id)
+    push_snapshot(tw, True)

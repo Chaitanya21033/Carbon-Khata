@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp (simulated) · CarbonKhata</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,Segoe UI,Roboto,sans-serif;background:#e9e3da;display:flex;flex-direction:column;height:100vh;max-width:560px;margin:auto}
+header{background:#075e54;color:#fff;padding:12px 14px}header b{display:block}header small{opacity:.8}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:80%;padding:7px 10px;border-radius:8px;box-shadow:0 1px 1px #0002;white-space:pre-wrap}.in{align-self:flex-end;background:#dcf8c6}.out{align-self:flex-start;background:#fff}
+.m small{display:block;color:#667;font-size:11px;text-align:right}
+form{display:flex;gap:6px;padding:8px;background:#f0f0f0;align-items:center;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:140px;padding:10px;border-radius:20px;border:1px solid #ccc;font:inherit}
+button,label.btn{background:#075e54;color:#fff;border:0;border-radius:20px;padding:10px 14px;font:inherit;cursor:pointer}
+select{padding:8px;border-radius:8px}.hint{font-size:12px;color:#556;padding:0 10px 8px}
+</style></head><body>
+<header><b>CarbonKhata Bot (simulated WhatsApp)</b><small>Messages go to CarbonKhata exactly as Meta's webhook would deliver them</small></header>
+<div id="chat"></div>
+<div class="hint">Try: <b>DIESEL 40 CH-2291</b> · <b>LPG 19</b> · <b>help</b> · or attach a photo of a slip / meter (caption becomes the slip no.)</div>
+<form id="f"><select name="from" title="Sender"><option value="919800000001">Ramesh (operator)</option><option value="919800000002">Priya (custodian)</option><option value="919811111111">Unknown number</option></select>
+<label class="btn">📷<input type="file" name="image" accept="image/*" capture="environment" hidden></label>
+<input type="text" name="text" placeholder="Message or photo caption" autocomplete="off"><button>Send</button></form>
+<script>
+const chat=document.getElementById('chat'),f=document.getElementById('f');
+function draw(ms){chat.innerHTML=ms.map(m=>`<div class="m ${m.dir}">${m.image?'📷 Photo ':''}${(m.text||'').replace(/</g,'&lt;')}<small>${new Date(m.t*1000).toLocaleTimeString()}</small></div>`).join('');chat.scrollTop=1e9}
+function load(){fetch('/_whatsapp/chat').then(r=>r.json()).then(draw)}
+f.onsubmit=e=>{e.preventDefault();const fd=new FormData(f);const nm=f.from.options[f.from.selectedIndex].text.split(' ')[0];fd.append('name',nm);
+if(!fd.get('text')&&!(fd.get('image')&&fd.get('image').size))return;fetch('/_whatsapp/send',{method:'POST',body:fd}).then(()=>{f.text.value='';f.image.value='';setTimeout(load,300);setTimeout(load,2500)})};
+load();setInterval(load,2000);
+</script></body></html>

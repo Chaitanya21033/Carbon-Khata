@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from . import events
 from .config import settings
 from .live import registry
-from .routers import core, ops
+from .routers import core, ops, whatsapp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -34,6 +34,7 @@ app = FastAPI(title="CarbonKhata API", version="1.0.0", lifespan=lifespan,
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(core.r)
 app.include_router(ops.r)
+app.include_router(whatsapp.r)
 
 
 def _openapi():

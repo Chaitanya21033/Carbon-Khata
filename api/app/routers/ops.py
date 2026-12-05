@@ -163,6 +163,12 @@ def energy_forecast(ctx: Ctx = Depends(current)):
     return {**f, "expectedKwh48h": integrations.pv_kwh(f["hours"], 250), "kwp": 250}
 
 
+@r.get("/energy/solar-potential", tags=["energy"])
+def solar_potential(kwp: float = 250, ctx: Ctx = Depends(current)):
+    """Long-term solar resource at the plant (NASA POWER climatology) and the yield it implies for the rooftop."""
+    return integrations.solar_potential(kwp)
+
+
 @r.get("/energy/grid-intensity", tags=["energy"])
 def grid_intensity(ctx: Ctx = Depends(current)):
     return integrations.grid_carbon(CEA_EF * 1000)
@@ -339,7 +345,10 @@ def oem_report(oem: str, format: str = "json", ctx: Ctx = Depends(require(*CUSTO
     if format == "cbam":
         from ..live.twin import OEMS
         tw = registry.get_twin(tid)
-        return cbam_file(ps, db.get(Tenant, tid).name, (tw.oems if tw else OEMS)[oem], st["gridEf"])
+        out = cbam_file(ps, db.get(Tenant, tid).name, (tw.oems if tw else OEMS)[oem], st["gridEf"])
+        fx = integrations.fx_inr_per_eur()
+        out["fx"] = {"inr_per_eur": fx.get("inrPerEur"), "date": fx.get("date"), "source": fx.get("note")}
+        return out
     return {**c, "passports": {"count": len(ps), "avg_total_kg": sum(p["total"] for p in ps) / len(ps) if ps else None}}
 
 

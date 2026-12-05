@@ -148,6 +148,20 @@ class Sim:
                     pass
 
     # ---------- commands from the control panel ----------
+    def _openadr_event(self, minutes: int) -> bool:
+        """The DISCOM issues a demand-response event on its OpenADR 3 VTN (the mock hub). The API's VEN picks it up by polling.
+        Returns False if the VTN is not reachable, so the caller falls back to the direct market event."""
+        import json as _json
+        import urllib.request as _u
+        hub = (os.environ.get("MOCK_HUB_URL") or "http://127.0.0.1:9000").rstrip("/")
+        req = _u.Request(f"{hub}/openadr/openadr3/3.0.1/events", method="POST", data=_json.dumps({"minutes": minutes, "eventName": "DISCOM peak shave"}).encode(),
+                         headers={"Content-Type": "application/json", "Authorization": "Bearer mock-bl-token"})
+        try:
+            with _u.urlopen(req, timeout=3) as resp:
+                return 200 <= resp.status < 300
+        except Exception:
+            return False
+
     def command(self, name: str, v=None, d: str | None = None) -> dict:
         with self.lock:
             e = self.e
@@ -171,7 +185,8 @@ class Sim:
                         self.spike_until = c + mins * 60_000
                     else:
                         self.dr_until = c + mins * 60_000
-                    self.api.call("POST", "/api/v1/energy/market/events", "sim-market", {"kind": kind, "ts": iso(c), "minutes": mins}, queue_on_fail=False)
+                    if v == "priceSpike" or not self._openadr_event(mins):
+                        self.api.call("POST", "/api/v1/energy/market/events", "sim-market", {"kind": kind, "ts": iso(c), "minutes": mins}, queue_on_fail=False)
                 elif v == "cloud":
                     e.inject("cloud")
                     self.api.call("POST", "/api/v1/energy/market/events", "sim-market", {"kind": "cloud", "ts": iso(c), "value": e.cloud}, queue_on_fail=False)
@@ -245,6 +260,8 @@ def _dev(d: tuple, hist: int = 0) -> dict:
     out = {"id": sid, "label": label, "unit": unit, "kind": kind, "overridable": overridable, "description": desc, "value": e.readings.get(sid),
            "online": sid not in e.sensor_offline and e.online["meters"], "override": o, "clock": e.clock,
            "topic": f"plant/vbw/{'sensor' if kind == 'carbon' else 'meter' if sid in ('incomer', 'comp', 'weld', 'paint', 'light', 'util') else 'asset'}/{sid}"}
+    if sid == "incomer":
+        out["register"] = round(e.register_kwh, 2)   # cumulative kWh import, served to the smart-meter head-end mock
     if hist:
         out["history"] = e.history.get(sid, [])[-hist:]
     return out

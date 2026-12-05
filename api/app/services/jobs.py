@@ -27,6 +27,18 @@ def _ems_wallclock():
             registry.publish(f"plant/{tw.tenant_id}/ems/setpoint", sp)
 
 
+def _openadr():
+    """VEN: poll the DISCOM's VTN for new demand-response events (OpenADR 3 uses polling or subscriptions)."""
+    from . import integrations
+    from ..live import registry
+    try:
+        for ev in integrations.openadr_poll():
+            mins = int(ev.get("x-plantMinutes") or integrations.iso_duration_minutes(ev.get("intervalPeriod", {}).get("duration", "")))
+            registry.apply_dr_event("vbw", mins, ev.get("eventName", "DR event"), ev["id"])
+    except integrations.ProviderError as e:
+        log.debug("OpenADR poll failed: %s", e)
+
+
 def _save():
     from ..live import registry
     for tw in list(registry.TWINS.values()):
@@ -38,5 +50,6 @@ def start() -> BackgroundScheduler:
     s.add_job(_market_weather, "interval", hours=1, id="market_weather", next_run_time=None)
     s.add_job(_ems_wallclock, "cron", minute="0,15,30,45", id="ems_dispatch")
     s.add_job(_save, "interval", minutes=1, id="save_twins")
+    s.add_job(_openadr, "interval", seconds=3, id="openadr_poll", max_instances=1, coalesce=True)
     s.start()
     return s

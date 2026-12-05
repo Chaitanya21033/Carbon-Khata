@@ -82,17 +82,28 @@ Everything else is identical, and all tests pass in this mode. To move to Docker
 
 ## Keys and integrations (`.env`)
 
+Every external API (exchange prices, smart-meter head-end, OpenADR demand response, WhatsApp, GSTIN/Udyam, weather, NASA solar, grid carbon, FX, Climatiq) is served on this laptop by the **dummy-API hub** on port 9000, which `dev.ps1` starts. Each dummy answers in the real provider's format, with realistic latency, jitter, rate limits and failures. To use a real provider, set its URL **and** key in `.env` and restart (the full list is in `infra/.env.example`; costs and access are in [api-integrations.md](api-integrations.md)):
+
 | Variable | Effect |
 |---|---|
-| `ELECTRICITYMAPS_API_KEY` | Live grid carbon. Without it the drawer shows "needs key" and the CEA factor is used |
-| `SMART_METER_API_URL` / `SMART_METER_API_KEY` | Pull register readings from a head-end system. Without them the MQTT feed is used |
-| `IEX_API_URL` / `IEX_API_KEY` | A licensed market-data feed. Without them the mock replays the 96-block shape |
-| `KYB_API_URL` / `KYB_API_KEY` | GSTIN/Udyam lookup. Without them only the format is checked |
+| `OPEN_METEO_URL`, `NASA_POWER_URL`, `FX_API_URL` | Real URLs of the free services (no key) |
+| `ELECTRICITYMAPS_URL` + `ELECTRICITYMAPS_API_KEY` | Live grid carbon. A real URL with no key shows "needs key", and the CEA factor is used |
+| `IEX_API_URL` + `IEX_API_KEY` | Exchange prices from your trading member. If it fails, the market model takes over |
+| `SMART_METER_API_URL` + `SMART_METER_API_KEY` | The DISCOM head-end system. Without it the MQTT/HTTP meter feed is used |
+| `KYB_API_URL` + `KYB_CLIENT_ID` + `KYB_CLIENT_SECRET` | Cashfree GSTIN/Udyam. If it fails, only the format is checked |
+| `OPENADR_VTN_URL` + `OPENADR_CLIENT_ID` + `OPENADR_CLIENT_SECRET` | The DISCOM's OpenADR 3 server. The API polls it every 3 s |
+| `WHATSAPP_GRAPH_URL`, `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_SENDERS` | WhatsApp capture. `WHATSAPP_SENDERS` maps phone numbers to users |
+| `CLIMATIQ_URL` + `CLIMATIQ_API_KEY` | Factor cross-check |
 | `SMTP_URL` | E-mail OTP codes. Set `OTP_DEV_ECHO=false` for real use |
 | `JWT_SECRET`, `DEVICE_KEYS` | **Change these** for any shared deployment |
 | `DEMO_RESET_ENABLED=false` | Disables the demo reset route |
 
-Open-Meteo (solar forecast) needs no key. On a laptop with internet it shows **live**.
+### Demo: external APIs failing and WhatsApp capture
+
+1. **Data sources & APIs** (in the product) lists each provider with *dummy API* or *live*, p50/p95 latency, jitter and success rate. **Test now** calls the provider once.
+2. Open the **control room** at `http://localhost:9000/_admin` and press **Outage** on, say, *IEX* or *Open-Meteo*. The product keeps working on its last good value or its model; the drawer shows *down · fallback*. Press **Reset** to recover.
+3. **DISCOM DR call** in the demo controls now arrives over OpenADR. The plant log shows "demand-response call received over OpenADR", and the EMS responds.
+4. Open the **WhatsApp simulator** at `http://<laptop-ip>:9000/_whatsapp`, on a phone if you like. As Ramesh, send `DIESEL 40 CH-2291`: the entry posts (or is held, with the same rules as the app) and the reply appears in the chat. Attach a photo with caption `CH-2292`: it is saved in `captures\` and appears on the dashboard.
 
 ## Troubleshooting
 
@@ -147,6 +158,9 @@ Try setting welding-bay air to 1,350 ppm, or the genset stack to +40 % at night 
 | Device API (no login) | `http://<laptop-ip>:5174/sim/devices`, `/sim/devices/{id}`, `POST /sim/devices/{id}/override`, `POST /sim/devices/{id}/online` |
 | Device API docs | `http://<laptop-ip>:5174/sim/docs` |
 | Device pages | `http://<laptop-ip>:5174/#/devices` |
+| Dummy external APIs: control room | `http://<laptop-ip>:9000/_admin` (outages, slowdowns, live latency and jitter) |
+| Dummy external APIs: Swagger | `http://<laptop-ip>:9000/docs` (every provider's paths, in the real formats) |
+| WhatsApp simulator | `http://<laptop-ip>:9000/_whatsapp` |
 
 The product's *Data sources* drawer lists all of these as clickable links, already signed in with your session.
 
