@@ -1,0 +1,16 @@
+.git
+.venv
+.env
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+.pytest_cache
+captures
+tools
+sim/state
+api/storage
+mockapis/hub/_media
+docs/*.docx
+docs/*.pdf
+reference

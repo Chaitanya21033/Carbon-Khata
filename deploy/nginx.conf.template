@@ -1,0 +1,56 @@
+# One public port for everything. deploy/start.sh fills in __PORT__ and __AUTH__ and writes /tmp/nginx/nginx.conf.
+worker_processes 1;
+pid /tmp/nginx/nginx.pid;
+error_log stderr warn;
+events { worker_connections 512; }
+
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  access_log off;
+  sendfile on;
+  client_max_body_size 20m;
+  client_body_temp_path /tmp/nginx/body;
+  proxy_temp_path /tmp/nginx/proxy;
+  fastcgi_temp_path /tmp/nginx/fastcgi;
+  uwsgi_temp_path /tmp/nginx/uwsgi;
+  scgi_temp_path /tmp/nginx/scgi;
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+  server {
+    listen __PORT__;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+
+    location = /healthz { access_log off; return 200 "ok\n"; }
+
+    # ---- product API (live updates are Server-Sent Events: no buffering)
+    location /api/ { proxy_pass http://127.0.0.1:8000; proxy_buffering off; proxy_cache off; }
+    location = /docs { proxy_pass http://127.0.0.1:8000; }
+    location = /redoc { proxy_pass http://127.0.0.1:8000; }
+    location = /openapi.json { proxy_pass http://127.0.0.1:8000; }
+
+    # ---- demo tools (not product): demo controls + device pages, the simulator's API, the dummy-API hub
+    location /controls/sim/ { __AUTH__ proxy_pass http://127.0.0.1:5175/sim/; }
+    location /sim/ { __AUTH__ proxy_pass http://127.0.0.1:5175; }
+    location = /controls { return 301 /controls/; }
+    location /controls/ { __AUTH__ alias /app/sim/control-panel/dist/; try_files $uri $uri/ /controls/index.html; }
+    location /_admin { __AUTH__ proxy_pass http://127.0.0.1:9000; }
+    location /_whatsapp { __AUTH__ proxy_pass http://127.0.0.1:9000; }
+
+    # ---- product web app (single-page app)
+    location / {
+      root /app/web/dist;
+      try_files $uri /index.html;
+      location /assets/ { root /app/web/dist; expires 7d; add_header Cache-Control "public, immutable"; }
+    }
+  }
+}

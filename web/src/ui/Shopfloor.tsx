@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getToken } from '../api/client';
-import { appBase, Qr, setLanBase } from './Qr';
+import { appBase, controlsBase, Qr, setLanBase } from './Qr';
 import { Icon } from './Icon';
 import { Chip, Drawer } from './kit';
 import { fmt } from '../domain/util';
@@ -123,8 +123,8 @@ export function PhoneDrawer({ onClose }: { onClose: () => void }) {
       <div className="stack" style={{ alignItems: 'center', textAlign: 'center' }}>
         {local ? <div className="banner warn">Could not find this computer's Wi-Fi address. Open the app using the computer's IP address instead of localhost.</div> : <Qr text={url} size={220} label="QR code to open CarbonKhata on a phone" />}
         <div><strong className="num" style={{ fontSize: 18 }}>{url}</strong></div>
-        <p className="small muted">Phone and computer must be on the same Wi-Fi. Scan with the phone camera, then sign in (the operator account suits a phone). If it does not open, allow Node.js through the Windows firewall on private networks.</p>
-        {ip && <p className="xs muted">Demo controls and device pages on a phone: {`${location.protocol}//${ip}:5174/#/devices`}</p>}
+        <p className="small muted">{location.port ? 'Phone and computer must be on the same Wi-Fi. Scan with the phone camera, then sign in (the operator account suits a phone). If it does not open, allow Node.js through the Windows firewall on private networks.' : 'Scan with the phone camera on any network, then sign in (the operator account suits a phone).'}</p>
+        {(ip || !local) && <p className="xs muted">Demo controls and device pages on a phone: {`${controlsBase()}/#/devices`}</p>}
       </div>
     </Drawer>
   );

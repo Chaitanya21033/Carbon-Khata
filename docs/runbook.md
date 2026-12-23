@@ -159,7 +159,7 @@ Try setting welding-bay air to 1,350 ppm, or the genset stack to +40 % at night 
 | Device API docs | `http://<laptop-ip>:5174/sim/docs` |
 | Device pages | `http://<laptop-ip>:5174/#/devices` |
 | Dummy external APIs: control room | `http://<laptop-ip>:9000/_admin` (outages, slowdowns, live latency and jitter) |
-| Dummy external APIs: Swagger | `http://<laptop-ip>:9000/docs` (every provider's paths, in the real formats) |
+| Dummy external APIs: Swagger | `http://<laptop-ip>:9000/_admin/docs` (every provider's paths, in the real formats) |
 | WhatsApp simulator | `http://<laptop-ip>:9000/_whatsapp` |
 
 The product's *Data sources* drawer lists all of these as clickable links, already signed in with your session.

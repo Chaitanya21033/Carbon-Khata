@@ -28,7 +28,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from . import chaos, models as M
 from .profiles import KEYS, PROFILES, TOKENS
 
-app = FastAPI(title="CarbonKhata mock API hub", version="1.0.0",
+app = FastAPI(title="CarbonKhata mock API hub", version="1.0.0", docs_url="/_admin/docs", openapi_url="/_admin/openapi.json", redoc_url=None,
               description="Local imitations of 30 external APIs CarbonKhata integrates (exchange, grid, utility, weather, carbon, KYB, tax, finance, messaging, language, OCR, plant protocols), in their real formats with realistic latency, jitter, rate limits and outages.")
 SIM_URL = (os.environ.get("SIM_CONTROL_URL") or "http://127.0.0.1:5175")
 WEBHOOK_URL = (os.environ.get("WHATSAPP_WEBHOOK_URL") or "http://127.0.0.1:8000/api/v1/integrations/whatsapp/webhook")

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, getToken } from '../api/client';
-import { appBase } from '../ui/Qr';
+import { appBase, controlsBase, hubBase } from '../ui/Qr';
 import { Chip, Drawer } from '../ui/kit';
 
 type SourceStatus = 'live' | 'mock' | 'down' | 'simulated' | 'needs_key' | 'adapter';
@@ -14,7 +14,7 @@ const LABEL: Record<SourceStatus, string> = { live: 'live', mock: 'dummy API', d
 /** Status of every external API as the product's own client sees it: mode, latency, jitter, success rate, circuit state. */
 export default function SourcesDrawer({ onClose }: { onClose: () => void }) {
   const q = useQuery({ queryKey: ['sources'], queryFn: () => api<Source[]>('/sources'), refetchInterval: 5000 });
-  const hub = appBase().replace(/:\d+$/, ':9000');
+  const hub = hubBase();
   return (
     <Drawer title="Data sources & APIs" onClose={onClose} footer={<button className="btn" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? 'Checking…' : 'Refresh'}</button>}>
       <div className="stack">
@@ -60,7 +60,7 @@ function SourceCard({ r }: { r: Source }) {
 /** Where every API is, as links that open on this computer or a phone on the same Wi-Fi. */
 function ApiLinks() {
   const base = appBase();
-  const dev = base.replace(/:5173$/, ':5174');
+  const dev = controlsBase();
   const t = encodeURIComponent(getToken());
   const a = (href: string, label: string, note: string) => (
     <div key={href} className="row-between small" style={{ borderTop: '1px solid var(--border)', padding: '6px 0', gap: 8, flexWrap: 'nowrap' }}>
