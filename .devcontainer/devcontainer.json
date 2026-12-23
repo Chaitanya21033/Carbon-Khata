@@ -7,7 +7,12 @@
   "hostRequirements": { "cpus": 2, "memory": "8gb" },
   "forwardPorts": [7860],
   "portsAttributes": {
-    "7860": { "label": "CarbonKhata", "onAutoForward": "openBrowser" }
+    "7860": { "label": "CarbonKhata", "onAutoForward": "openBrowser" },
+    // Internal ports: everything is reached through 7860, so don't list these.
+    "5175": { "onAutoForward": "ignore" },
+    "8000": { "onAutoForward": "ignore" },
+    "9000": { "onAutoForward": "ignore" },
+    "5432": { "onAutoForward": "ignore" }
   },
   // Keep the image's own start command (deploy/start.sh) as the container's main process, so CarbonKhata
   // starts with the codespace every time, including after it was stopped.
