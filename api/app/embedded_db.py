@@ -33,7 +33,7 @@ def resolve(url: str) -> str:
         raise RuntimeError("DATABASE_URL=embedded needs the 'pgserver' package: pip install pgserver") from e
     d = data_dir()
     d.mkdir(parents=True, exist_ok=True)
-    srv = pgserver.get_server(str(d), cleanup_mode=None)  # keep running after this process exits
+    srv = _start(pgserver, d)
     dbname = "carbonkhata_test" if url == "embedded-test" else "carbonkhata"
     u = urlsplit(srv.get_uri())
     # Talk to the server directly (pgserver's psql() helper breaks on paths containing spaces).
@@ -45,6 +45,24 @@ def resolve(url: str) -> str:
     out = urlunsplit(("postgresql+psycopg", u.netloc, f"/{dbname}", u.query, ""))
     _cache[url] = out
     return out
+
+
+def _start(pgserver, d: Path):
+    """pgserver gives `pg_ctl start` only 10 s. On Windows the first start (or one slowed by antivirus) can take
+    longer; PostgreSQL keeps starting in the background, so wait for it and ask again instead of failing."""
+    import subprocess
+    import time
+    deadline = time.monotonic() + float(os.environ.get("EMBEDDED_DB_START_TIMEOUT", "120"))
+    while True:
+        try:
+            return pgserver.get_server(str(d), cleanup_mode=None)  # keep running after this process exits
+        except subprocess.TimeoutExpired:
+            if time.monotonic() > deadline:
+                log = d / "log"
+                tail = log.read_text(errors="replace")[-2000:] if log.exists() else "(no log)"
+                raise RuntimeError(f"The embedded PostgreSQL did not start. Its log ({log}) ends with:\n{tail}") from None
+            print("   PostgreSQL is still starting (first start can be slow on Windows), waiting...", file=sys.stderr)
+            time.sleep(3)
 
 
 def stop():
