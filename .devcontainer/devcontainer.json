@@ -9,7 +9,10 @@
   "portsAttributes": {
     "7860": { "label": "CarbonKhata", "onAutoForward": "openBrowser" }
   },
-  // Runs on every start of the codespace (including after it was stopped). Log: /tmp/carbonkhata.log
-  "postStartCommand": "setsid nohup bash /app/deploy/start.sh > /tmp/carbonkhata.log 2>&1 < /dev/null &",
+  // Keep the image's own start command (deploy/start.sh) as the container's main process, so CarbonKhata
+  // starts with the codespace every time, including after it was stopped.
+  "overrideCommand": false,
+  // Fallback when the editor connects: starts it only if it isn't already running. Log: /tmp/carbonkhata.log
+  "postAttachCommand": "(echo > /dev/tcp/127.0.0.1/7860) 2>/dev/null || (setsid nohup bash /app/deploy/start.sh > /tmp/carbonkhata.log 2>&1 < /dev/null &)",
   "customizations": { "codespaces": { "openFiles": ["docs/codespaces.md"] } }
 }

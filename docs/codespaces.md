@@ -65,7 +65,7 @@ The idle timeout is the time until the Codespace stops without editor activity. 
 
 | Problem | What to do |
 |---|---|
-| No port 7860 after a few minutes | In the editor's terminal, run `tail -50 /tmp/carbonkhata.log` and send the last lines to whoever supports you |
+| Port 7860 shows a 502 or no running process | In the Terminal run `bash /app/deploy/start.sh` and keep that terminal open. To find the cause, run **Codespaces: View Creation Log** (Ctrl+Shift+P) |
 | The app stopped working | Stop and start the Codespace (step 5): CarbonKhata starts again on every start |
 | Changed code doesn't show | The app runs from the copy built into the container. Press F1, run **Codespaces: Rebuild Container**, and wait for the rebuild |
 | A visitor sees a GitHub sign-in page | The port is still private: set it to **Public** (step 2) |
