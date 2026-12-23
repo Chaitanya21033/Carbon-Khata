@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 -Demo
 | API docs | http://localhost:8000/docs |
 | Dummy external APIs (control room, WhatsApp simulator) | http://localhost:9000/_admin · http://localhost:9000/_whatsapp |
 
-**Host it free online** (Hugging Face Spaces, one container): see **[docs/hosting.md](docs/hosting.md)**.
+**Run it live online for free** with GitHub Codespaces: see **[docs/codespaces.md](docs/codespaces.md)**. Other hosts (any Docker server, Hugging Face Docker Spaces on a paid plan): [docs/hosting.md](docs/hosting.md).
 
 Tests: `scripts\test.ps1`. Step-by-step setup is in **[docs/runbook.md](docs/runbook.md)**.
 

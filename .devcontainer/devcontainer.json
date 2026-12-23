@@ -1,0 +1,15 @@
+{
+  // GitHub Codespaces: builds the same container as the Dockerfile and starts CarbonKhata on port 7860.
+  // Guide: docs/codespaces.md. All data is fictional demo data.
+  "name": "CarbonKhata",
+  "build": { "dockerfile": "../Dockerfile", "context": ".." },
+  "remoteUser": "user",
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "forwardPorts": [7860],
+  "portsAttributes": {
+    "7860": { "label": "CarbonKhata", "onAutoForward": "openBrowser" }
+  },
+  // Runs on every start of the codespace (including after it was stopped). Log: /tmp/carbonkhata.log
+  "postStartCommand": "setsid nohup bash /app/deploy/start.sh > /tmp/carbonkhata.log 2>&1 < /dev/null &",
+  "customizations": { "codespaces": { "openFiles": ["docs/codespaces.md"] } }
+}

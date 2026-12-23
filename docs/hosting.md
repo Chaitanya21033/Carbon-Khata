@@ -1,4 +1,6 @@
-# Hosting CarbonKhata for free on Hugging Face Spaces
+# Hosting CarbonKhata on Hugging Face Spaces
+
+> **Update, December 2026:** Hugging Face now requires a paid plan (PRO) for Docker Spaces; only Static Spaces are free, and they cannot run CarbonKhata. For a free live link, use **GitHub Codespaces** ([codespaces.md](codespaces.md)). The steps below still apply with a PRO plan, and the same container runs on any Docker host.
 
 One Docker container runs everything behind one public HTTPS address:
 - the product (web app and API);
@@ -6,10 +8,10 @@ One Docker container runs everything behind one public HTTPS address:
 - the plant simulator and its demo controls;
 - the dummy-API hub.
 
-Hugging Face Spaces runs it free (CPU basic: 2 vCPU, 16 GB RAM). No card is needed.
+On Hugging Face it needs a Docker Space, which requires a PRO plan; check their pricing page.
 
 **Know before you start**
-- **Sleep.** A free Space sleeps after about 48 hours without visitors. The next visitor wakes it, which takes a minute or two.
+- **Sleep.** A Space on the basic hardware sleeps after about 48 hours without visitors. The next visitor wakes it, which takes a minute or two.
 - **Data resets.** Each restart starts from the fictional demo data again. Nothing a visitor enters is kept.
 - **Sign-in is open.** Anyone with the link can sign in with the demo accounts, because the sign-in code is shown on screen. Everything is fictional demo data, so this is safe; just don't put real data in.
 - **Free terms change.** Check the current Spaces pricing page before you rely on it.
@@ -20,7 +22,7 @@ Hugging Face Spaces runs it free (CPU basic: 2 vCPU, 16 GB RAM). No card is need
 2. Create the Space: **New → Space**.
    - **Space name:** `carbonkhata`.
    - **SDK:** **Docker**, then the **Blank** template.
-   - **Hardware:** **CPU basic (free)**.
+   - **Hardware:** **CPU basic**.
    - **Visibility:** **Public** (anyone with the link can open it) or **Private** (only your account).
    - Press **Create Space**.
 3. Make an access token: **Settings → Access Tokens → Create new token**, type **Write**. Copy it. It is shown only once.

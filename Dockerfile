@@ -1,7 +1,8 @@
 # CarbonKhata in one container: product API, web app, simulator + demo controls, dummy-API hub, embedded PostgreSQL,
-# behind nginx on one port. Built for Hugging Face Spaces (port 7860, runs as uid 1000); works with plain Docker too:
+# behind nginx on one port (7860, runs as uid 1000). Used by GitHub Codespaces (.devcontainer), any Docker host, and Hugging Face
+# Docker Spaces (paid). Plain Docker:
 #   docker build -t carbonkhata . && docker run -p 7860:7860 carbonkhata   →  http://localhost:7860
-# All data is fictional demo data and is re-created on every fresh start. See docs/hosting.md.
+# All data is fictional demo data and is re-created on every fresh start. See docs/codespaces.md and docs/hosting.md.
 
 # ---------- 1. build the two front ends
 FROM node:20-slim AS web
@@ -16,7 +17,7 @@ RUN cd web && npm run build && cd ../sim/control-panel && npm run build
 
 # ---------- 2. runtime
 FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends nginx curl && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends nginx curl git procps && rm -rf /var/lib/apt/lists/* \
  && useradd -m -u 1000 user
 WORKDIR /app
 COPY api/requirements.txt api/requirements.txt

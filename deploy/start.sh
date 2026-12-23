@@ -5,7 +5,17 @@ set -euo pipefail
 cd /app
 PORT="${PORT:-7860}"
 DATA=/home/user/data
+umask 022
 mkdir -p "$DATA" /tmp/nginx
+# PostgreSQL's helper refuses a world-writable runtime directory.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -u)}"
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+
+# Already running (e.g. the start command ran twice)? Then there is nothing to do.
+if (echo > "/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null; then echo "[start] CarbonKhata is already running on port $PORT"; exit 0; fi
+# After the machine was stopped, PostgreSQL may have left a stale lock file behind.
+PGD="${CARBONKHATA_DATA_DIR:-$DATA/pgdata}"
+if [ -f "$PGD/postmaster.pid" ] && ! cat /proc/[0-9]*/comm 2>/dev/null | grep -qx postgres; then rm -f "$PGD/postmaster.pid"; fi
 
 # A shared deployment needs its own secret. If none is set (e.g. as a Space secret), make one per start:
 # sign-ins simply end when the container restarts.
